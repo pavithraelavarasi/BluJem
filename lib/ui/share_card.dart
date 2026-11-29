@@ -137,6 +137,7 @@ Future<void> shareWin(BuildContext context, GameController game) async {
       answer: answer,
       captionTop: caption,
       seconds: seconds,
+      quip: puzzle.quip,
       date: puzzle.publishDate,
       slot: puzzle.slotKind,
       player: player,

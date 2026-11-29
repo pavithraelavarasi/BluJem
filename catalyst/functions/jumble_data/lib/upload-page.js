@@ -224,6 +224,8 @@ function uploadPage() {
 			<div class="tiles" id="finalTiles"></div>
 			<label for="final">Final answer <span class="hint">— letters in the boxes' order; punctuation comes from the boxes</span></label>
 			<input id="final" autocomplete="off" spellcheck="false" style="text-transform:uppercase">
+			<label for="quip">Quip <span class="hint">— optional: a short funny line for the bottom of the picture players share, e.g. "Fore! Can you crack it?" Left empty, it says "Can you match my time?"</span></label>
+			<input id="quip" maxlength="80" autocomplete="off" autocapitalize="sentences" placeholder="Fore! Can you crack it?">
 			<button class="primary" id="uploadBtn">Upload</button>
 		</div>
 		<div class="msg" id="uploadMsg"></div>
@@ -634,6 +636,7 @@ function uploadPage() {
 		});
 		showFinalLetters();
 		if (p.finalAnswer) { $('final').value = String(p.finalAnswer).replace(/[^A-Za-z]+/g, ' ').trim(); finalTyped = true; }
+		$('quip').value = p.quip || '';
 	}
 
 	function endEdit() {
@@ -730,6 +733,7 @@ function uploadPage() {
 		fillSlots();
 		$('text').value = '';
 		$('final').value = '';
+		$('quip').value = '';
 		finalTyped = false;
 		$('wordAnswers').innerHTML = '';
 		parsedWords = [];
@@ -765,6 +769,7 @@ function uploadPage() {
 			const body = Object.assign(form(), {
 				cartoonBase64: file ? await picked.cartoon : '',
 				wordlessBase64: wordless ? await picked.wordless : '',
+				quip: $('quip').value.trim(),
 				answers: words.some(Boolean) || final ? { words, final } : null
 			});
 			show($('uploadMsg'), 'Uploading…', true);

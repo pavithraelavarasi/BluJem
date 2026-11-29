@@ -184,3 +184,13 @@ test('only PNG and JPEG cartoons are taken', () => {
 	assert.equal(imageType(Buffer.from([0xff, 0xd8, 0xff, 0xe0])), 'image/jpeg');
 	assert.equal(imageType(Buffer.from('GIF89a')), null);
 });
+
+test('the admin quip is saved on one line, trimmed and short', () => {
+	const { cleanQuip, MAX_QUIP } = require('../lib/upload');
+	assert.equal(cleanQuip('  Fore!\n Can you   crack it? '), 'Fore! Can you crack it?');
+	assert.equal(cleanQuip(undefined), '');
+	assert.equal(cleanQuip('x'.repeat(200)).length, MAX_QUIP);
+	const { puzzleFromRow, playerView } = require('../lib/puzzle-views');
+	assert.equal(puzzleFromRow({ PuzzleId: 'p', Quip: 'Fore!' }).quip, 'Fore!');
+	assert.equal(playerView({ PuzzleId: 'p', Quip: 'Fore!' }).quip, 'Fore!');
+});

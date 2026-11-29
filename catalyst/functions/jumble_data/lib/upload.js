@@ -52,6 +52,7 @@ function prepareUpload(body) {
 		FinalAnswer: finalAnswer,
 		FinalClue: String(body.clue || parsed.clue || ''),
 		FinalExplanation: String(body.explanation || ''),
+		Quip: cleanQuip(body.quip),
 		// Only the circles matter: the app lays the page out from the letters.
 		FinalBoxes: JSON.stringify(Array.from({ length: parsed.pattern.boxes }, () => ({ x: 0, y: 0, w: 0, h: 0, c: true }))),
 		FinalGroupSizes: JSON.stringify(parsed.pattern.groups),
@@ -63,6 +64,14 @@ function prepareUpload(body) {
 	};
 	const warnings = hasAnswers ? [] : ['No answers yet: stored but not published. Upload again with the answers to publish it.'];
 	return { problems: [], parsed, values, warnings };
+}
+
+/** The longest quip the share picture has room for. */
+const MAX_QUIP = 80;
+
+/** The admin's one-liner for the share picture: one line, trimmed, short. */
+function cleanQuip(quip) {
+	return String(quip == null ? '' : quip).replace(/\s+/g, ' ').trim().slice(0, MAX_QUIP);
 }
 
 /** The Stratus key of a slot's cartoon. */
@@ -77,4 +86,4 @@ function imageType(bytes) {
 	return null;
 }
 
-module.exports = { prepareUpload, cartoonKey, imageType };
+module.exports = { cleanQuip, MAX_QUIP, prepareUpload, cartoonKey, imageType };

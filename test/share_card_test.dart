@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:blujem/core/slots.dart';
 import 'package:blujem/models/box_rect.dart';
+import 'package:blujem/models/puzzle.dart';
 import 'package:blujem/models/records.dart';
 import 'package:blujem/ui/share_card.dart';
 import 'package:flutter/services.dart';
@@ -30,6 +31,13 @@ void main() {
     expect(card(seconds: 102, quip: ' Fore! ').taunt, 'Fore!');
     expect(card(seconds: 102).taunt, 'Can you match my time?');
     expect(card(quip: '  ').taunt, 'Can you solve it?');
+  });
+
+  test('a puzzle carries the admin quip from the server and through the cache', () {
+    final p = Puzzle.fromJson({'id': 'p', 'publishDate': '2026-11-28', 'quip': 'Fore! Can you crack it?'});
+    expect(p.quip, 'Fore! Can you crack it?');
+    expect(Puzzle.fromJson(p.toJson()).quip, 'Fore! Can you crack it?');
+    expect(Puzzle.fromJson({'id': 'q'}).quip, '');
   });
 
   test('answer squares mix the four row colours the same way every time', () {

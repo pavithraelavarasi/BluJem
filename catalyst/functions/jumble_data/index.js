@@ -228,6 +228,8 @@ async function uploadPuzzle(app, caller, body, res) {
 
 	const row = { ...values, SheetKey: sheetKey };
 	if (current && !body.explanation) row.FinalExplanation = current.FinalExplanation || '';
+	// A form without the quip box (an older page) keeps the quip already saved.
+	if (current && body.quip == null) row.Quip = current.Quip || '';
 	if (current && !body.clue) row.FinalClue = current.FinalClue || row.FinalClue;
 	const table = app.datastore().table(PUZZLES);
 	const saved = current

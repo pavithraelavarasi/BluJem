@@ -49,6 +49,8 @@ function puzzleFromRow(row) {
 		finalPattern: row.FinalPattern || patternOf(row.FinalAnswer),
 		finalClue: row.FinalClue || '',
 		finalExplanation: row.FinalExplanation || '',
+		// The admin's one-liner for the bottom of the share picture.
+		quip: row.Quip || '',
 		finalBoxes: row.FinalBoxes || '[]',
 		finalGroupSizes: row.FinalGroupSizes || '[]',
 		words: row.Words || '[]',

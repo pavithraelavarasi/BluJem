@@ -90,6 +90,7 @@ class Puzzle {
     this.finalHash = '',
     this.sheetKey = '',
     this.sheetVersion = '',
+    this.quip = '',
   });
 
   final String id;
@@ -111,6 +112,9 @@ class Puzzle {
   final List<BoxRect> finalBoxes;
   final String finalClue;
   final String finalExplanation;
+
+  /// The admin's one-liner for the bottom of the share picture; empty for none.
+  final String quip;
 
   /// Where the cartoon is on the sheet, when known ahead of time.
   final BoxRect? cartoonCrop;
@@ -240,6 +244,7 @@ class Puzzle {
     finalHash: finalHash,
     sheetKey: sheetKey,
     sheetVersion: sheetVersion,
+    quip: quip,
   );
 
   /// Reads the server's row (whose lists arrive as JSON text), the local
@@ -290,6 +295,7 @@ class Puzzle {
       finalHash: '${j['finalHash'] ?? ''}',
       sheetKey: '${j['sheetKey'] ?? ''}',
       sheetVersion: '${j['sheetVersion'] ?? ''}',
+      quip: '${j['quip'] ?? ''}',
     );
   }
 
@@ -314,6 +320,7 @@ class Puzzle {
     'finalHash': finalHash,
     'sheetKey': sheetKey,
     'sheetVersion': sheetVersion,
+    'quip': quip,
   };
 }
 
