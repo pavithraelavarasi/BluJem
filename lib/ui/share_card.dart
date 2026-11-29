@@ -47,9 +47,11 @@ class WinCard {
     required this.sheet,
     required this.cartoon,
     required this.answer,
+    required this.title,
+    required this.heading,
     this.captionTop,
     this.seconds,
-    this.quip = '',
+    this.points,
     this.date = '',
     this.slot = Slot.morning,
     this.player = '',
@@ -63,16 +65,19 @@ class WinCard {
   /// drawn, as blank squares: the card must not spoil the puzzle.
   final String answer;
 
+  /// "Today's BluJem", or "BluJem" for an earlier day's.
+  final String title;
+
+  /// "Morning · Mon, Nov 9".
+  final String heading;
+
   /// Where the cartoon's caption begins, as a fraction of its height: the
   /// card shows the picture above it, since the caption gives the riddle away.
   final double? captionTop;
 
   /// The solve time, or null when the clock ran out.
   final int? seconds;
-
-  /// The puzzle's own one-liner for the bottom of the card; empty to use
-  /// [taunt].
-  final String quip;
+  final int? points;
 
   /// The puzzle's day, "2026-11-28", for the calendar badge.
   final String date;
@@ -86,12 +91,8 @@ class WinCard {
   /// The big line: "Solved in 1:42".
   String get timeLine => seconds == null ? 'Solved!' : 'Solved in ${shortClock(seconds!)}';
 
-  /// The footer's big line: the puzzle's quip, else a friendly dare.
-  String get taunt => quip.trim().isNotEmpty
-      ? quip.trim()
-      : seconds == null
-      ? 'Can you solve it?'
-      : 'Can you match my time?';
+  /// The line under it: "+120 points", or nothing.
+  String get detailLine => points != null && points! > 0 ? '+$points points' : '';
 }
 
 /// Whether there is a win to share: this run just solved, not given up, or
@@ -136,8 +137,12 @@ Future<void> shareWin(BuildContext context, GameController game) async {
       sheet: picture,
       cartoon: region,
       answer: answer,
+      title: today ? "Today's BluJem" : 'BluJem',
       captionTop: caption,
+      heading: '${puzzle.slotKind.label} · ${dayLabel(puzzle.publishDate)}',
       seconds: seconds,
+      // A replay or an earlier solve shows no points: they were not won now.
+      points: past == null ? game.score?.totalPoints : null,
       date: puzzle.publishDate,
       slot: puzzle.slotKind,
       player: player,
@@ -278,7 +283,7 @@ double paintWinCard(Canvas canvas, WinCard card) {
   final lines = _answerLines(card.answer);
   final tile = min(_tileSize(lines), 84.0);
   final answerHeight = lines.length * tile + (lines.length - 1) * 12;
-  const footerHeight = 250.0;
+  const footerHeight = 210.0;
 
   final cartoonTop = headerTop + headerHeight + 30;
   final below = 30 + answerHeight + 36 + footerHeight + 32;
@@ -316,14 +321,12 @@ double paintWinCard(Canvas canvas, WinCard card) {
   canvas.drawImageRect(card.sheet, src, picture, Paint()..filterQuality = FilterQuality.high);
   canvas.restore();
 
-  // The answer stays hidden: only its blank squares, in the word-row colours.
-  var letters = 0;
+  // The answer stays hidden: only its blank squares, in the game's yellow.
   for (var i = 0; i < lines.length; i++) {
-    _answerRow(canvas, lines[i], answerTop + i * (tile + 12), tile, colourFrom: letters);
-    letters += lines[i].split('').where(_isLetter).length;
+    _answerRow(canvas, lines[i], answerTop + i * (tile + 12), tile);
   }
 
-  _winFooter(canvas, footerTop, footerHeight, card.taunt);
+  _winFooter(canvas, footerTop, footerHeight, card.seconds == null ? 'Can you solve it?' : 'Can you match my time?');
   return height;
 }
 
@@ -499,27 +502,16 @@ void _winFooter(Canvas canvas, double top, double h, String title) {
   _fitText(
     canvas,
     title,
-    footer.top + 18,
-    size: 46,
+    footer.top + 22,
+    size: 52,
     weight: FontWeight.w700,
     color: Colors.white,
     left: left,
     width: width,
     centred: false,
   );
-  _fitText(
-    canvas,
-    'Free to play',
-    footer.top + 82,
-    size: 32,
-    weight: FontWeight.w700,
-    color: const Color(0xFFFFD23F),
-    left: left,
-    width: width,
-    centred: false,
-  );
-  _linkLine(canvas, 'Android: ', appDownloadLink, footer.top + 134, left, width);
-  _linkLine(canvas, 'iPhone: ', iosTestFlightLink, footer.top + 184, left, width);
+  _linkLine(canvas, 'Get the free Android app: ', appDownloadLink, footer.top + 94, left, width);
+  _linkLine(canvas, 'iPhone: ', iosTestFlightLink, footer.top + 144, left, width);
 }
 
 /// "Label: link" on one line, the link green and underlined.
@@ -728,21 +720,15 @@ double _tileSize(List<String> lines) {
   return min(96.0, room / (widest * 1.2));
 }
 
-/// The colour of the answer's [index]th square: the game's first four word-row
-/// colours in turn, so the same answer always looks the same.
-Color answerTileColour(int index) => Palette.jewel.rowColor(index % 4);
-
-void _answerRow(Canvas canvas, String line, double top, double tile, {int colourFrom = 0}) {
-  var n = colourFrom;
+void _answerRow(Canvas canvas, String line, double top, double tile) {
   final gap = tile * 0.1;
   final total = line.split('').fold(0.0, (w, c) => w + (_isLetter(c) ? tile + gap : tile * 0.45 + gap)) - gap;
   var x = (_width - total) / 2;
   for (final c in line.split('')) {
     if (_isLetter(c)) {
       final r = RRect.fromRectAndRadius(Rect.fromLTWH(x, top, tile, tile), Radius.circular(tile * 0.18));
-      final face = answerTileColour(n++);
-      canvas.drawRRect(r.shift(Offset(0, tile * 0.05)), Paint()..color = Color.lerp(face, Colors.black, 0.3)!);
-      canvas.drawRRect(r, Paint()..color = face);
+      canvas.drawRRect(r.shift(Offset(0, tile * 0.05)), Paint()..color = const Color(0xFFB8952A));
+      canvas.drawRRect(r, Paint()..color = _tile);
       _text(
         canvas,
         '?',

@@ -16,26 +16,21 @@ Future<ui.Image> _decode(List<int> bytes) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the card says the time, and the puzzle quip at the bottom', () {
-    WinCard card({int? seconds, String quip = ''}) => WinCard(
+  test('the card says the time big, then the points', () {
+    WinCard card({int? seconds, int? points}) => WinCard(
       logo: _none,
       sheet: _none,
       cartoon: const BoxRect(0, 0, 1, 1),
       answer: 'HOLES STORY',
+      title: "Today's BluJem",
+      heading: 'Morning',
       seconds: seconds,
-      quip: quip,
+      points: points,
     );
     expect(card(seconds: 102).timeLine, 'Solved in 1:42');
     expect(card().timeLine, 'Solved!');
-    expect(card(seconds: 102, quip: ' Fore! ').taunt, 'Fore!');
-    expect(card(seconds: 102).taunt, 'Can you match my time?');
-    expect(card(quip: '  ').taunt, 'Can you solve it?');
-  });
-
-  test('answer squares mix the four row colours the same way every time', () {
-    final colours = [for (var i = 0; i < 8; i++) answerTileColour(i)];
-    expect(colours.sublist(0, 4).toSet().length, 4);
-    expect(colours.sublist(4), colours.sublist(0, 4));
+    expect(card(points: 120).detailLine, '+120 points');
+    expect(card(points: 0).detailLine, '');
   });
 
   test('the message invites friends to match the time', () {
@@ -74,8 +69,11 @@ void main() {
         sheet: await _decode(File('assets/bundled/sheet_jul18.png').readAsBytesSync()),
         cartoon: const BoxRect(0.495, 0.103, 0.465, 0.704),
         answer: '"HOLES" STORY',
+        title: "Today's BluJem",
+        heading: 'Morning · Mon, Nov 9',
         captionTop: 0.85,
         seconds: 137,
+        points: 120,
         date: '2026-11-28',
         slot: Slot.evening,
         player: 'Paviadmin',
