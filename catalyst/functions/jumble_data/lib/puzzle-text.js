@@ -28,6 +28,33 @@ function ungarbleBoxes(text) {
 
 const BOXES = /[□☐■◻⬜▢_#]/g;
 const HAS_BOX = /[□☐■◻⬜▢_#]/;
+
+/**
+ * Only the boxes of an answer line: a label typed before them ("Final
+ * answer: □□□ □□") or words after them are dropped, while the gaps and the
+ * punctuation between and around the boxes stay.
+ */
+function onlyBoxes(line) {
+	const chars = [...String(line)];
+	const first = chars.findIndex((c) => HAS_BOX.test(c));
+	if (first === -1) return String(line).trim();
+	let last = chars.length - 1;
+	while (!HAS_BOX.test(chars[last])) last--;
+	const head = chars.slice(0, first).join('');
+	const tail = chars.slice(last + 1).join('');
+	const words = /[A-Za-z0-9]/;
+	return ((words.test(head) ? '' : head) + chars.slice(first, last + 1).join('') + (words.test(tail) ? '' : tail)).trim();
+}
+
+/** Every answer line of [pattern] with only its boxes (see onlyBoxes). */
+function cleanPattern(pattern) {
+	return String(pattern || '').split('\n').map((l) => (HAS_BOX.test(l) ? onlyBoxes(l) : l)).join('\n');
+}
+
+/** A final answer without a label in front: "Final answer: SMALL TALK" → "SMALL TALK". */
+function cleanFinalAnswer(answer) {
+	return String(answer || '').replace(/^\s*[A-Za-z][A-Za-z ]{0,24}:\s*/, '').trim();
+}
 const WORD = /^[A-Za-z]+$/;
 const MAX_LETTERS = 8;
 
@@ -45,7 +72,7 @@ function parsePuzzleText(text, wordCount) {
 		const line = raw.trim();
 		if (!line) continue;
 		if (HAS_BOX.test(line)) {
-			shape.push(line.replace(BOXES, '□'));
+			shape.push(onlyBoxes(line).replace(BOXES, '□'));
 		} else if (/\s/.test(line)) {
 			clue.push(line);
 		} else {
@@ -138,4 +165,4 @@ function patternOf(answer) {
 	return String(answer || '').toUpperCase().replace(/[A-Z]/g, '□');
 }
 
-module.exports = { parsePuzzleText, ungarbleBoxes, answerPattern, checkAnswers, fillPattern, patternOf, lettersOf, PuzzleTextError };
+module.exports = { parsePuzzleText, ungarbleBoxes, onlyBoxes, cleanPattern, cleanFinalAnswer, answerPattern, checkAnswers, fillPattern, patternOf, lettersOf, PuzzleTextError };

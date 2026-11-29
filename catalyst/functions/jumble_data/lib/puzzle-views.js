@@ -42,7 +42,7 @@ function puzzleFromRow(row) {
 		sheetKey: row.SheetKey || '',
 		// Changes whenever the row is saved: the app downloads the picture
 		// again when it changes, so a replaced cartoon reaches players.
-		sheetVersion: String(row.MODIFIEDTIME || ''),
+		sheetVersion: String(row.MODIFIEDTIME || '') + (row.Cleaned ? '.1' : ''),
 		aspectRatio: Number(row.AspectRatio || 1),
 		published: asBool(row.Published),
 		finalAnswer: row.FinalAnswer || '',

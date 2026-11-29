@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const { Readable } = require('stream');
 const { SLOTS, defaultSlot, publishAt, openingTime, isReleased, isIsoDate, indiaDate } = require('./lib/slots');
 const { asBool, puzzleFromRow, playerView, answersOf, isComplete } = require('./lib/puzzle-views');
-const { patternOf } = require('./lib/puzzle-text');
+const { patternOf, cleanPattern, cleanFinalAnswer } = require('./lib/puzzle-text');
 const { prepareUpload, cartoonKey, imageType } = require('./lib/upload');
 const { uploadPage } = require('./lib/upload-page');
 const { keyMatches, cartoonSource, wordlessSource, prepareDraft, draftPlace } = require('./lib/gpt-upload');
@@ -107,7 +107,25 @@ const quote = (value) => String(value).replace(/'/g, "''");
 
 async function zcql(app, query) {
 	const rows = await app.zcql().executeZCQLQuery(query);
+	for (const r of rows || []) if (r && r[PUZZLES]) cleanPuzzleRow(r[PUZZLES]);
 	return rows;
+}
+
+/**
+ * A puzzle saved with a label in front of its boxes or answer ("Final
+ * answer: □□□ □□") is read with only the boxes and the answer, so it plays
+ * and checks as intended. A row this changes gets a new picture version, so
+ * phones holding the old one take the corrected puzzle.
+ */
+function cleanPuzzleRow(row) {
+	const pattern = row.FinalPattern == null ? row.FinalPattern : cleanPattern(row.FinalPattern);
+	const answer = row.FinalAnswer == null ? row.FinalAnswer : cleanFinalAnswer(row.FinalAnswer);
+	if (pattern !== row.FinalPattern || answer !== row.FinalAnswer) {
+		row.FinalPattern = pattern;
+		row.FinalAnswer = answer;
+		row.Cleaned = true;
+	}
+	return row;
 }
 
 // ------------------------------------------------------------------ puzzles
@@ -415,14 +433,14 @@ async function publishPuzzle(app, caller, body, res) {
 		SheetKey: sheetKey,
 		AspectRatio: Number(body.aspectRatio || 1),
 		Published: body.published === false ? 'false' : 'true',
-		FinalAnswer: String(body.finalAnswer || ''),
+		FinalAnswer: cleanFinalAnswer(body.finalAnswer),
 		FinalClue: String(body.finalClue || ''),
 		FinalExplanation: String(body.finalExplanation || ''),
 		FinalBoxes: String(body.finalBoxes || '[]'),
 		FinalGroupSizes: String(body.finalGroupSizes || '[]'),
 		Words: String(body.words || '[]'),
 		// The answer boxes as typed, line breaks and all; else read off the answer.
-		FinalPattern: String(body.finalPattern || '') || patternOf(body.finalAnswer)
+		FinalPattern: cleanPattern(body.finalPattern) || patternOf(cleanFinalAnswer(body.finalAnswer))
 	};
 
 	const table = app.datastore().table(PUZZLES);
