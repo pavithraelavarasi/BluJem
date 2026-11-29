@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:blujem/core/slots.dart';
 import 'package:blujem/models/box_rect.dart';
 import 'package:blujem/models/records.dart';
 import 'package:blujem/ui/share_card.dart';
@@ -45,6 +46,15 @@ void main() {
     expect(appDownloadUrl, endsWith(appDownloadLink));
   });
 
+  test('a shared picture shows the handle, never the email', () {
+    Account a(String name, String username) =>
+        Account(id: '1', email: 'p@x.com', name: name, username: username, role: 'player', token: 't');
+    expect(sharedName(a('Pavi S', 'Paviadmin')), 'Paviadmin');
+    expect(sharedName(a('Pavi S', '')), 'Pavi S');
+    expect(sharedName(a('p@x.com', '')), '');
+    expect(sharedName(null), '');
+  });
+
   test('a shared message carries both the Android and the iPhone link', () {
     expect(shareLinks, contains(appDownloadLink));
     expect(shareLinks, contains('testflight.apple.com/join/'));
@@ -62,8 +72,11 @@ void main() {
         title: "Today's BluJem",
         heading: 'Morning · Mon, Nov 9',
         captionTop: 0.85,
-        seconds: 102,
+        seconds: 137,
         points: 120,
+        date: '2026-11-28',
+        slot: Slot.evening,
+        player: 'Paviadmin',
       );
       final png = await renderWinCard(card);
       final image = await _decode(png);

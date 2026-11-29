@@ -10,7 +10,9 @@ import 'package:qr/qr.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/dates.dart';
+import '../core/slots.dart';
 import '../data/api_client.dart';
+import '../data/auth_repository.dart';
 import '../data/puzzle_library.dart';
 import '../game/caption.dart';
 import '../game/game_controller.dart';
@@ -50,6 +52,9 @@ class WinCard {
     this.captionTop,
     this.seconds,
     this.points,
+    this.date = '',
+    this.slot = Slot.morning,
+    this.player = '',
   });
 
   final ui.Image logo;
@@ -74,6 +79,15 @@ class WinCard {
   final int? seconds;
   final int? points;
 
+  /// The puzzle's day, "2026-11-28", for the calendar badge.
+  final String date;
+
+  /// Morning, afternoon or night, for the sun or moon in the header.
+  final Slot slot;
+
+  /// The player's public name, under the time; empty to leave it off.
+  final String player;
+
   /// The big line: "Solved in 1:42".
   String get timeLine => seconds == null ? 'Solved!' : 'Solved in ${shortClock(seconds!)}';
 
@@ -96,6 +110,7 @@ Future<void> shareWin(BuildContext context, GameController game) async {
   final answer = past?.finalAnswer ?? puzzle.finalFrom(game.board.finalRow.letters);
   final seconds = past != null ? (past.timed ? past.seconds : null) : (game.timedOut ? null : game.elapsedAtCompletion);
   final library = context.read<PuzzleLibrary>();
+  final player = sharedName(context.read<AuthRepository>().account);
   try {
     final logo = await _asset('assets/images/blujem_logo.png');
     final today = puzzle.publishDate == isoDate(DateTime.now());
@@ -128,6 +143,9 @@ Future<void> shareWin(BuildContext context, GameController game) async {
       seconds: seconds,
       // A replay or an earlier solve shows no points: they were not won now.
       points: past == null ? game.score?.totalPoints : null,
+      date: puzzle.publishDate,
+      slot: puzzle.slotKind,
+      player: player,
     );
     final png = await renderWinCard(card);
     final dir = await getTemporaryDirectory();
@@ -145,6 +163,17 @@ Future<void> shareWin(BuildContext context, GameController game) async {
     debugPrint('Share failed: $e');
     messenger?.showSnackBar(const SnackBar(content: Text('Could not make the picture to share. Try again.')));
   }
+}
+
+/// The name a shared picture shows: the leaderboard handle, else the name,
+/// never the email address.
+String sharedName(Account? account) {
+  if (account == null) return '';
+  for (final n in [account.username, account.name]) {
+    final t = n.trim();
+    if (t.isNotEmpty && !t.contains('@')) return t;
+  }
+  return '';
 }
 
 /// The message sent with the card: "I solved today's BluJem in 1:24. Can you
@@ -228,10 +257,10 @@ const _rule = Color(0xFFD9D2C3);
 const _tile = Color(0xFFE8C547);
 const _blue = Color(0xFF1E6FE0);
 
-/// [card] as a PNG, 1080 pixels wide and at most 1440 tall (3:4), so a chat
-/// shows it whole instead of cropping the top and bottom: BluJem at the top,
-/// the cartoon without its caption in the middle, the solve time, the
-/// answer's blank squares, and a QR code to get the app.
+/// [card] as a PNG, 1080 pixels wide and at most 1920 tall (9:16, a phone
+/// screen): a header row with BluJem, the day, the slot and the solve time,
+/// the cartoon without its caption filling the middle, the answer's blank
+/// squares, and the links to get the app.
 Future<Uint8List> renderWinCard(WinCard card) async {
   final recorder = ui.PictureRecorder();
   final height = paintWinCard(Canvas(recorder), card);
@@ -240,39 +269,33 @@ Future<Uint8List> renderWinCard(WinCard card) async {
   return bytes!.buffer.asUint8List();
 }
 
-/// The tallest a win card gets: 3:4, a shape chats show uncropped.
-const winCardMaxHeight = 1440.0;
+/// The tallest a win card gets: 9:16, a phone screen.
+const winCardMaxHeight = 1920.0;
+
+const _winMargin = 40.0;
+const _link = Color(0xFF5DD879);
 
 /// Paints [card] from the top of [canvas]; returns the height used.
 double paintWinCard(Canvas canvas, WinCard card) {
   // Everything is laid out first, so the background can be drawn to fit.
-  const logoHeight = 110.0;
-  final logoWidth = card.logo.width * logoHeight / card.logo.height;
-
+  const headerTop = 36.0;
+  const headerHeight = 170.0;
   final lines = _answerLines(card.answer);
   final tile = min(_tileSize(lines), 84.0);
   final answerHeight = lines.length * tile + (lines.length - 1) * 12;
-  final hasDetail = card.detailLine.isNotEmpty;
-  const footerHeight = 230.0;
+  const footerHeight = 210.0;
 
-  var y = 64.0;
-  final logoTop = y;
-  y += logoHeight + 10;
-  final titleTop = y;
-  y += 64;
-  final headingTop = y;
-  y += 40 + 22;
-  final cartoonTop = y;
-  // What comes under the cartoon, so the cartoon takes the rest of the room.
-  final below = 40 + 30 + 76 + (hasDetail ? 42 : 0) + 22 + 34 + 14 + answerHeight + 36 + footerHeight + 48;
+  final cartoonTop = headerTop + headerHeight + 30;
+  final below = 30 + answerHeight + 36 + footerHeight + 32;
 
-  // The picture above the caption, scaled to fit.
+  // The picture above the caption, scaled to fill the room.
   final crop = card.cartoon;
   final keep = (card.captionTop ?? 1.0).clamp(0.5, 1.0);
   final cropW = crop.w * card.sheet.width;
   final cropH = crop.h * keep * card.sheet.height;
-  const inner = _width - 2 * _margin - 40;
-  final maxH = max(360.0, winCardMaxHeight - cartoonTop - below);
+  const pad = 14.0;
+  const inner = _width - 2 * _winMargin - 2 * pad;
+  final maxH = max(400.0, winCardMaxHeight - cartoonTop - below - 2 * pad);
   var cartoonW = inner;
   var cartoonH = cropH / max(cropW, 1) * cartoonW;
   if (cartoonH > maxH) {
@@ -280,67 +303,275 @@ double paintWinCard(Canvas canvas, WinCard card) {
     cartoonW = cropW / max(cropH, 1) * cartoonH;
   }
 
-  y += cartoonH + 40 + 30;
-  final timeTop = y;
-  y += 76;
-  final detailTop = y;
-  if (hasDetail) y += 42;
-  y += 22;
-  final labelTop = y;
-  y += 34 + 14;
-  final answerTop = y;
-  y += answerHeight + 36;
-  final footerTop = y;
-  y += footerHeight + 48;
-  final height = y;
+  final answerTop = cartoonTop + cartoonH + 2 * pad + 30;
+  final footerTop = answerTop + answerHeight + 36;
+  final height = footerTop + footerHeight + 32;
 
   canvas.drawRect(Rect.fromLTWH(0, 0, _width, height), Paint()..color = _paper);
 
-  // BluJem on top.
-  _image(canvas, card.logo, Rect.fromLTWH((_width - logoWidth) / 2, logoTop, logoWidth, logoHeight));
-  _text(canvas, card.title, titleTop, size: 52, weight: FontWeight.w700, color: _blue);
-  _text(canvas, card.heading, headingTop, size: 32, weight: FontWeight.w600, color: _inkSoft);
+  _winHeader(canvas, card, headerTop, headerHeight);
 
-  // The cartoon, in a card.
-  final frame = Rect.fromLTWH((_width - cartoonW) / 2 - 20, cartoonTop, cartoonW + 40, cartoonH + 40);
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(frame.shift(const Offset(0, 6)), const Radius.circular(28)),
-    Paint()..color = const Color(0x1A000000),
-  );
-  canvas.drawRRect(RRect.fromRectAndRadius(frame, const Radius.circular(28)), Paint()..color = _card);
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(frame, const Radius.circular(28)),
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..color = _rule,
-  );
+  // The cartoon in a soft frame.
+  final frame = Rect.fromLTWH((_width - cartoonW) / 2 - pad, cartoonTop, cartoonW + 2 * pad, cartoonH + 2 * pad);
+  canvas.drawRRect(RRect.fromRectAndRadius(frame, const Radius.circular(22)), Paint()..color = const Color(0xFFF6E7D4));
   final src = Rect.fromLTWH(crop.x * card.sheet.width, crop.y * card.sheet.height, cropW, cropH);
+  final picture = Rect.fromLTWH(frame.left + pad, frame.top + pad, cartoonW, cartoonH);
   canvas.save();
-  final picture = Rect.fromLTWH(frame.left + 20, frame.top + 20, cartoonW, cartoonH);
-  canvas.clipRRect(RRect.fromRectAndRadius(picture, const Radius.circular(14)));
+  canvas.clipRRect(RRect.fromRectAndRadius(picture, const Radius.circular(8)));
   canvas.drawImageRect(card.sheet, src, picture, Paint()..filterQuality = FilterQuality.high);
   canvas.restore();
 
-  // The solve time, big, for friends to match.
-  _text(canvas, card.timeLine, timeTop, size: 62, weight: FontWeight.w700, color: _ink);
-  if (hasDetail) _text(canvas, card.detailLine, detailTop, size: 32, weight: FontWeight.w600, color: _inkSoft);
-
   // The answer stays hidden: only its blank squares, in the game's yellow.
-  _text(canvas, 'CAN YOU GET THE ANSWER?', labelTop, size: 26, weight: FontWeight.w700, color: _inkSoft, spacing: 3);
   for (var i = 0; i < lines.length; i++) {
     _answerRow(canvas, lines[i], answerTop + i * (tile + 12), tile);
   }
 
-  // The ad: a QR code to download the app.
-  _appFooter(
-    canvas,
-    footerTop,
-    footerHeight,
-    'Can you solve it?',
-    'A new BluJem every morning, afternoon and night. Scan to get the free Android app.',
-  );
+  _winFooter(canvas, footerTop, footerHeight, card.seconds == null ? 'Can you solve it?' : 'Can you match my time?');
   return height;
+}
+
+/// BluJem | the day on a calendar | the sun or moon and the slot | the time
+/// and who solved it, split by thin rules.
+void _winHeader(Canvas canvas, WinCard card, double top, double h) {
+  const columns = [290.0, 190.0, 230.0];
+  final rest = _width - 2 * _winMargin - columns.reduce((a, b) => a + b);
+  final widths = [...columns, rest];
+  final lefts = <double>[];
+  var x = _winMargin;
+  for (final w in widths) {
+    lefts.add(x);
+    x += w;
+  }
+  final rule = Paint()
+    ..color = _rule
+    ..strokeWidth = 3;
+  for (var i = 1; i < lefts.length; i++) {
+    canvas.drawLine(Offset(lefts[i], top + 22), Offset(lefts[i], top + h - 22), rule);
+  }
+  final mid = top + h / 2;
+
+  // BluJem.
+  final logoW = widths[0] - 24;
+  final logoH = min(card.logo.height * logoW / card.logo.width, h - 30);
+  final logoDrawW = card.logo.width * logoH / card.logo.height;
+  _image(
+    canvas,
+    card.logo,
+    Rect.fromLTWH(lefts[0] + (widths[0] - logoDrawW) / 2 - 6, mid - logoH / 2, logoDrawW, logoH),
+  );
+
+  // The day, on a little calendar.
+  final date = DateTime.tryParse(card.date);
+  if (date != null) {
+    const calW = 130.0;
+    const calH = 140.0;
+    final cal = Rect.fromLTWH(lefts[1] + (widths[1] - calW) / 2, mid - calH / 2 + 6, calW, calH);
+    final outline = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..color = _ink;
+    final rr = RRect.fromRectAndRadius(cal, const Radius.circular(20));
+    canvas.drawRRect(rr, Paint()..color = Colors.white);
+    // The blue binding with its two rings.
+    canvas.save();
+    canvas.clipRRect(rr);
+    canvas.drawRect(Rect.fromLTWH(cal.left, cal.top, calW, 22), Paint()..color = _blue);
+    canvas.restore();
+    canvas.drawRRect(rr, outline);
+    for (final dx in [calW * 0.3, calW * 0.7]) {
+      final ring = RRect.fromRectAndRadius(
+        Rect.fromLTWH(cal.left + dx - 6, cal.top - 14, 12, 28),
+        const Radius.circular(6),
+      );
+      canvas.drawRRect(ring, Paint()..color = _tile);
+      canvas.drawRRect(ring, outline..strokeWidth = 3);
+      outline.strokeWidth = 5;
+    }
+    _text(canvas, '${date.day}', cal.top + 20, size: 50, weight: FontWeight.w700, left: cal.left, width: calW);
+    final band = RRect.fromRectAndRadius(
+      Rect.fromLTWH(cal.left + 12, cal.top + 82, calW - 24, 30),
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(band, Paint()..color = _tile);
+    _text(
+      canvas,
+      _months[date.month - 1],
+      cal.top + 81,
+      size: 26,
+      weight: FontWeight.w700,
+      left: cal.left,
+      width: calW,
+    );
+    _text(canvas, '${date.year}', cal.top + 110, size: 22, weight: FontWeight.w700, left: cal.left, width: calW);
+  }
+
+  // The sun or moon, and the slot.
+  _slotIcon(canvas, card.slot, Offset(lefts[2] + widths[2] / 2, mid - 18));
+  _fitText(
+    canvas,
+    card.slot.label,
+    mid + 22,
+    size: 38,
+    weight: FontWeight.w700,
+    left: lefts[2] + 8,
+    width: widths[2] - 16,
+  );
+
+  // The time, and who.
+  final hasName = card.player.isNotEmpty;
+  final timeTop = hasName ? mid - 50 : mid - 26;
+  _fitText(
+    canvas,
+    card.timeLine,
+    timeTop,
+    size: 44,
+    weight: FontWeight.w700,
+    left: lefts[3] + 14,
+    width: widths[3] - 14,
+  );
+  if (hasName) {
+    _fitText(
+      canvas,
+      card.player,
+      mid + 6,
+      size: 36,
+      weight: FontWeight.w600,
+      color: _inkSoft,
+      left: lefts[3] + 14,
+      width: widths[3] - 14,
+    );
+  }
+}
+
+const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+/// A sun on the horizon for the morning and the afternoon, a moon at night.
+void _slotIcon(Canvas canvas, Slot slot, Offset c) {
+  if (slot == Slot.night) {
+    const r = 34.0;
+    final moon = Path()
+      ..addOval(Rect.fromCircle(center: c, radius: r))
+      ..fillType = PathFillType.evenOdd;
+    final bite = Path()..addOval(Rect.fromCircle(center: c + const Offset(16, -12), radius: r * 0.85));
+    canvas.drawPath(Path.combine(PathOperation.difference, moon, bite), Paint()..color = _tile);
+    final star = Paint()..color = const Color(0xFFE8B92F);
+    canvas.drawCircle(c + const Offset(40, -22), 5, star);
+    canvas.drawCircle(c + const Offset(26, 22), 3.5, star);
+    return;
+  }
+  final morning = slot == Slot.morning || slot == Slot.sunday;
+  final sun = morning ? const Color(0xFFFFA63D) : const Color(0xFFFFC62E);
+  final base = c + const Offset(0, 22);
+  const r = 34.0;
+  final rays = Paint()
+    ..color = sun
+    ..strokeWidth = 7
+    ..strokeCap = StrokeCap.round;
+  for (var i = 0; i < 5; i++) {
+    final a = pi + pi * (i + 0.5) / 5;
+    final d = Offset(cos(a), sin(a));
+    canvas.drawLine(base + d * (r + 10), base + d * (r + 24), rays);
+  }
+  canvas.save();
+  canvas.clipRect(Rect.fromLTRB(base.dx - 60, base.dy - 60, base.dx + 60, base.dy));
+  canvas.drawCircle(base, r, Paint()..color = sun);
+  canvas.restore();
+  canvas.drawLine(base + const Offset(-52, 2), base + const Offset(52, 2), rays..strokeWidth = 5);
+}
+
+/// The dark footer: the QR code, the question, and both links.
+void _winFooter(Canvas canvas, double top, double h, String title) {
+  final footer = Rect.fromLTWH(16, top, _width - 32, h);
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(footer, const Radius.circular(36)),
+    Paint()..color = const Color(0xFF1F1F1F),
+  );
+  final qrSize = h - 44;
+  final qrBox = Rect.fromLTWH(footer.left + 40, footer.top + 22, qrSize, qrSize);
+  canvas.drawRRect(RRect.fromRectAndRadius(qrBox, const Radius.circular(16)), Paint()..color = Colors.white);
+  _qr(canvas, appDownloadUrl, qrBox.deflate(14));
+  canvas.drawLine(
+    Offset(qrBox.right + 30, footer.top + 36),
+    Offset(qrBox.right + 30, footer.bottom - 36),
+    Paint()
+      ..color = const Color(0xFF555555)
+      ..strokeWidth = 3,
+  );
+  final left = qrBox.right + 56;
+  final width = footer.right - 24 - left;
+  _fitText(
+    canvas,
+    title,
+    footer.top + 22,
+    size: 52,
+    weight: FontWeight.w700,
+    color: Colors.white,
+    left: left,
+    width: width,
+    centred: false,
+  );
+  _linkLine(canvas, 'Get the free Android app: ', appDownloadLink, footer.top + 94, left, width);
+  _linkLine(canvas, 'iPhone: ', iosTestFlightLink, footer.top + 144, left, width);
+}
+
+/// "Label: link" on one line, the link green and underlined.
+void _linkLine(Canvas canvas, String label, String link, double top, double left, double width) {
+  var size = 34.0;
+  TextPainter paint() => TextPainter(
+    text: TextSpan(
+      style: TextStyle(fontFamily: fontFamily, fontSize: size, color: Colors.white, height: 1.2),
+      children: [
+        TextSpan(text: label),
+        TextSpan(
+          text: link,
+          style: const TextStyle(
+            color: _link,
+            fontWeight: FontWeight.w600,
+            decoration: TextDecoration.underline,
+            decorationColor: _link,
+          ),
+        ),
+      ],
+    ),
+    textDirection: TextDirection.ltr,
+    maxLines: 1,
+  )..layout();
+  var painter = paint();
+  while (painter.width > width && size > 18) {
+    size -= 1;
+    painter = paint();
+  }
+  painter.paint(canvas, Offset(left, top));
+}
+
+/// [text] on one line from [left], made smaller until it fits [width].
+void _fitText(
+  Canvas canvas,
+  String text,
+  double top, {
+  required double size,
+  FontWeight weight = FontWeight.w400,
+  Color color = _ink,
+  required double left,
+  required double width,
+  bool centred = true,
+}) {
+  TextPainter paint(double s) => TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(fontFamily: fontFamily, fontSize: s, fontWeight: weight, color: color, height: 1.2),
+    ),
+    textDirection: TextDirection.ltr,
+    maxLines: 1,
+  )..layout();
+  var s = size;
+  var painter = paint(s);
+  while (painter.width > width && s > 16) {
+    s -= 1;
+    painter = paint(s);
+  }
+  // Centred in the column, and lowered a little when it had to shrink.
+  painter.paint(canvas, Offset(centred ? left + (width - painter.width) / 2 : left, top + (size - s) * 0.6));
 }
 
 /// [card] as a PNG, 1080 pixels wide.
