@@ -224,7 +224,7 @@ function uploadPage() {
 			<div class="tiles" id="finalTiles"></div>
 			<label for="final">Final answer <span class="hint">— letters in the boxes' order; punctuation comes from the boxes</span></label>
 			<input id="final" autocomplete="off" spellcheck="false" style="text-transform:uppercase">
-			<label for="quip">Quip <span class="hint">— optional: a short funny line for the bottom of the picture players share, e.g. "Fore! Can you crack it?" Left empty, it says "Can you match my time?"</span></label>
+			<label for="quip">Quip <span class="hint">— optional: a short funny line for the bottom of the picture players share, e.g. "Fore! Can you crack it?"</span></label>
 			<input id="quip" maxlength="80" autocomplete="off" autocapitalize="sentences" placeholder="Fore! Can you crack it?">
 			<button class="primary" id="uploadBtn">Upload</button>
 		</div>
