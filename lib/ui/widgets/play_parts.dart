@@ -599,7 +599,14 @@ Future<void> showHowToPlay(BuildContext context, {required bool pointsOn}) => sh
               text:
                   'Stuck? Tap Hint. The letter under the blue cursor jumps to its right place, and the letter '
                   'that was there comes back to the cursor. The placed letter stays fixed, marked with a small dot. '
-                  'Each hint takes 5 points off that word.',
+                  'Each hint takes ${GameController.hintPoints} points off that word.',
+            ),
+            const SizedBox(height: 12),
+            const _Rule(
+              icon: Icons.shuffle_rounded,
+              text:
+                  'Mixing the letters (the Mix button, or shaking the phone) takes '
+                  '${GameController.shufflePoints} points off each time, up to ${GameController.shuffleMax} a puzzle.',
             ),
             const SizedBox(height: 12),
             const _Rule(
@@ -981,6 +988,7 @@ class _Breakdown extends StatelessWidget {
         children: [
           line('Words', score.wordPoints),
           line('Final answer', score.finalAnswerPoints),
+          if (score.shufflePenalty > 0) line('Shuffles', -score.shufflePenalty),
           line(score.multiplier > 1 ? 'Speed ×${score.multiplier}' : 'Time bonus', score.timeBonus),
           if (score.latePenalty > 0) line('Half points — solved after its day', -score.latePenalty),
           const Divider(height: 16),

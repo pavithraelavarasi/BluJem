@@ -155,6 +155,7 @@ class PuzzleScore {
     this.latePenalty = 0,
     this.perfect = false,
     this.peeked = false,
+    this.shufflePenalty = 0,
   });
 
   final int wordPoints;
@@ -176,6 +177,9 @@ class PuzzleScore {
   /// The cartoon was looked at before the words were done: 30 seconds added.
   final bool peeked;
 
+  /// Points taken off for shuffles (2 each, at most 10), before the multiplier.
+  final int shufflePenalty;
+
   factory PuzzleScore.fromJson(Map<String, dynamic> j) {
     int n(String k, [int fallback = 0]) => (j[k] as num?)?.toInt() ?? fallback;
     final rank = n('rank');
@@ -191,6 +195,7 @@ class PuzzleScore {
       latePenalty: n('latePenalty'),
       perfect: j['perfect'] == true,
       peeked: j['peeked'] == true,
+      shufflePenalty: n('shufflePenalty'),
     );
   }
 }

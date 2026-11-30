@@ -84,6 +84,15 @@ class GameController extends ChangeNotifier {
   /// costs [peekSeconds] — and the perfect run.
   bool cartoonPeeked = false;
   static const peekSeconds = 30;
+
+  /// What a shuffle costs, as the server scores it: 2 points each, at most 10.
+  static const shufflePoints = 2, shuffleMax = 10;
+
+  /// What a hint costs on its word.
+  static const hintPoints = 5;
+
+  /// This run earns points, so using a hint or a shuffle costs some.
+  bool get pointsAtStake => started && !completed && scores.available && !playedBefore && !alreadyScored;
   Map<int, RowHints> rowHints = const {};
 
   /// Letters the Hint button placed, per row: each counts as one hint on

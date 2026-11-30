@@ -657,6 +657,10 @@ const FINAL_POINTS = 30;
 /** Seconds, and the multiplier for finishing within them. Slower is 1x. */
 const MULTIPLIERS = [[60, 5], [90, 4], [120, 3], [180, 2]];
 
+/** Each shuffle (the button or a shake) takes this off, up to SHUFFLE_MAX a run. */
+const SHUFFLE_POINTS = 2;
+const SHUFFLE_MAX = 10;
+
 /** Looking at the cartoon before the words are all solved adds this to the time. */
 const PEEK_SECONDS = 30;
 
@@ -699,7 +703,10 @@ function scoreRun({ answers, finalAnswer, played, serverHints, seconds, late = f
 
 	// Only what was earned is multiplied, so a revealed word stays at nothing
 	// however fast the rest went.
-	const basePoints = wordPoints + finalAnswerPoints;
+	// Shuffles cost a little, before the multiplier, never below nothing.
+	const shuffles = Math.max(0, Math.floor(Number(played.shuffles) || 0));
+	const shufflePenalty = Math.min(SHUFFLE_MAX, shuffles * SHUFFLE_POINTS, wordPoints + finalAnswerPoints);
+	const basePoints = wordPoints + finalAnswerPoints - shufflePenalty;
 	const multiplier = multiplierFor(seconds);
 	const fullPoints = basePoints * multiplier;
 	// Full points belong to the day a puzzle comes out; solved on a later
@@ -712,11 +719,11 @@ function scoreRun({ answers, finalAnswer, played, serverHints, seconds, late = f
 		&& words.every((w) => w.solved && !w.revealed && w.hints === 0)
 		&& finalSolved && !played.finalRevealed
 		&& !peeked
-		&& !(Number(played.shuffles) > 0)
+		&& shuffles === 0
 		&& !played.timedOut
 		&& !late;
 	return {
-		words, wordPoints, finalAnswerPoints, basePoints, multiplier, peeked, seconds, perfect,
+		words, wordPoints, finalAnswerPoints, shufflePenalty, basePoints, multiplier, peeked, seconds, perfect,
 		// The extra the multiplier added, kept in the existing TimeBonus column.
 		timeBonus: fullPoints - basePoints,
 		latePenalty: fullPoints - totalPoints,
@@ -811,7 +818,8 @@ async function submitScore(app, caller, body, res) {
 		const wordPoints = Number(row.WordPoints || 0);
 		const finalAnswerPoints = Number(row.FinalAnswerPoints || 0);
 		const totalPoints = Number(row.TotalPoints || 0);
-		const basePoints = wordPoints + finalAnswerPoints;
+		const shufflePenalty = Number(row.ShufflePenalty || 0);
+		const basePoints = wordPoints + finalAnswerPoints - shufflePenalty;
 		const timeBonus = Number(row.TimeBonus || 0);
 		return sendJson(res, 200, {
 			scored: true,
@@ -819,6 +827,7 @@ async function submitScore(app, caller, body, res) {
 			latePenalty: Math.max(0, basePoints + timeBonus - totalPoints),
 			wordPoints,
 			finalAnswerPoints,
+			shufflePenalty,
 			basePoints,
 			// Not stored on its own; runs scored before multipliers come out as
 			// 1x with their old bonus still in the total.
@@ -864,6 +873,7 @@ async function submitScore(app, caller, body, res) {
 		FinalAnswerPoints: score.finalAnswerPoints,
 		TimeBonus: score.timeBonus,
 		TotalPoints: score.totalPoints,
+		ShufflePenalty: score.shufflePenalty,
 		CompletionTime: seconds == null ? 0 : seconds,
 		CompletedAt: now,
 		Perfect: !gaveUp && score.perfect
@@ -907,6 +917,7 @@ async function submitScore(app, caller, body, res) {
 		alreadyScored: false,
 		wordPoints: score.wordPoints,
 		finalAnswerPoints: score.finalAnswerPoints,
+		shufflePenalty: score.shufflePenalty,
 		basePoints: score.basePoints,
 		multiplier: score.multiplier,
 		timeBonus: score.timeBonus,

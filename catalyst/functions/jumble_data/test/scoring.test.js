@@ -95,3 +95,15 @@ test('an avatar is one of the animal faces, or nothing', () => {
 	assert.equal(cleanAvatar('<script>'), '');
 	assert.ok(AVATARS.length >= 12);
 });
+
+test('each shuffle takes 2 points off, before the multiplier, at most 10', () => {
+	const played = (shuffles) => ({ words: [{ letters: 'MUSTY' }, { letters: 'NIFTY' }], finalLetters: 'MY', shuffles });
+	const none = run({ played: played(0) });
+	assert.equal(none.shufflePenalty, 0);
+	const two = run({ played: played(2) });
+	assert.equal(two.shufflePenalty, 4);
+	assert.equal(two.basePoints, none.basePoints - 4);
+	assert.equal(two.totalPoints, (none.basePoints - 4) * two.multiplier);
+	assert.equal(run({ played: played(40) }).shufflePenalty, 10);
+	assert.equal(two.perfect, false);
+});

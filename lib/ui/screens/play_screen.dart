@@ -109,6 +109,12 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   /// A shake: every unsolved word jumbled again — felt (a double buzz), seen
   /// (the words jiggle and their letters glide) and said (a short note).
   void _onShake() {
+    if (_asking) return;
+    unawaited(_shakeMix());
+  }
+
+  Future<void> _shakeMix() async {
+    if (!await _okToShuffle()) return;
     if (!game.rescramble() || !mounted) return;
     unawaited(shuffleBuzz());
     setState(() => _shuffleTick++);
@@ -170,6 +176,52 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
         widget.onOpenLeaderboard();
       },
     );
+  }
+
+  /// A dialog open: shakes wait for it.
+  bool _asking = false;
+
+  /// The first time ever a player does something that costs points (a hint, a
+  /// shuffle), it says so once and asks; never again after. True to go ahead.
+  Future<bool> _firstTime(
+    String key, {
+    required IconData icon,
+    required String title,
+    required String body,
+    required String go,
+  }) async {
+    if (!game.pointsAtStake || feedback.told(key)) return true;
+    _asking = true;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: Icon(icon, size: 32),
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Not now')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(go)),
+        ],
+      ),
+    );
+    _asking = false;
+    // Told once, whichever way they answer.
+    feedback.markTold(key);
+    return yes == true && mounted;
+  }
+
+  Future<bool> _okToShuffle() => _firstTime(
+    'shuffle_cost',
+    icon: Icons.shuffle_rounded,
+    title: 'Mixing costs points',
+    body:
+        'Each mix of the letters (the Mix button, or shaking the phone) takes '
+        '${GameController.shufflePoints} points off, up to ${GameController.shuffleMax} a puzzle.',
+    go: 'Mix the letters',
+  );
+
+  Future<void> _mixRow(int rowId) async {
+    if (await _okToShuffle()) game.shuffleRow(rowId);
   }
 
   void _goToPage(int page) =>
@@ -466,7 +518,13 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                 ),
               ),
               const SizedBox(height: 8),
-              _ActionBar(game: game, target: active, onResults: _showResults, onHint: _hint),
+              _ActionBar(
+                game: game,
+                target: active,
+                onResults: _showResults,
+                onHint: (r) => unawaited(_hint(r)),
+                onMix: (r) => unawaited(_mixRow(r)),
+              ),
             ],
           ),
         ),
@@ -481,7 +539,19 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
 
   /// Hint: one right letter into the active word. The letters are on the
   /// Words page, so a word's hint turns back to it first.
-  void _hint(int rowId) {
+  Future<void> _hint(int rowId) async {
+    if (!await _firstTime(
+      'hint_cost',
+      icon: Icons.lightbulb_rounded,
+      title: 'Hints cost points',
+      body:
+          'Each hint takes ${GameController.hintPoints} points off that word. '
+          'A run with no hints can still be a Perfect Champion.',
+      go: 'Use a hint',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     if (rowId != finalRowId && _page != _wordsIndex) _goToPage(_wordsIndex);
     setState(() => _focus = rowId);
     unawaited(game.hintLetter(rowId));
@@ -950,11 +1020,18 @@ class _PagerBar extends StatelessWidget {
 }
 
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({required this.game, required this.target, required this.onResults, required this.onHint});
+  const _ActionBar({
+    required this.game,
+    required this.target,
+    required this.onResults,
+    required this.onHint,
+    required this.onMix,
+  });
   final GameController game;
   final int? target;
   final VoidCallback onResults;
   final void Function(int rowId) onHint;
+  final void Function(int rowId) onMix;
 
   @override
   Widget build(BuildContext context) {
@@ -983,11 +1060,7 @@ class _ActionBar extends StatelessWidget {
             quiet: true,
             onPressed: t == null || game.hinting ? null : () => onHint(t),
           ),
-          _GameButton(
-            icon: Icons.shuffle_rounded,
-            label: 'Mix',
-            onPressed: t == null ? null : () => game.shuffleRow(t),
-          ),
+          _GameButton(icon: Icons.shuffle_rounded, label: 'Mix', onPressed: t == null ? null : () => onMix(t)),
           _GameButton(
             icon: Icons.restart_alt_rounded,
             label: 'Reset',

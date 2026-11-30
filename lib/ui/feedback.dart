@@ -39,6 +39,11 @@ class GameFeedback extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether the player has been told once about [key] ("hint_cost",
+  /// "shuffle_cost"); [markTold] makes it so for good.
+  bool told(String key) => _store.flag('told_$key');
+  void markTold(String key) => _store.setFlag('told_$key', true);
+
   /// Every word is in and the answer row is waiting: one light tap.
   void finalReady() => HapticFeedback.lightImpact();
 
