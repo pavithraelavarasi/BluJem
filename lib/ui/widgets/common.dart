@@ -96,9 +96,11 @@ class PageTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+    padding: EdgeInsets.fromLTRB(Navigator.of(context).canPop() ? 4 : 20, 16, 12, 8),
     child: Row(
       children: [
+        // Opened over another screen (the profile, from Home's avatar): a way back.
+        if (Navigator.of(context).canPop()) const BackButton(),
         Expanded(child: Text(text, style: Theme.of(context).textTheme.headlineMedium)),
         ?trailing,
       ],

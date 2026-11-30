@@ -161,7 +161,11 @@ class ProfileScreen extends StatelessWidget {
                     'Sign out',
                     style: TextStyle(color: p.warning, fontWeight: FontWeight.w600),
                   ),
-                  onTap: () => auth.signOut(),
+                  onTap: () {
+                    // Opened from Home's avatar: back to Home, signed out.
+                    Navigator.of(context).popUntil((route) => route.isFirst);
+                    auth.signOut();
+                  },
                 ),
               ],
             ),

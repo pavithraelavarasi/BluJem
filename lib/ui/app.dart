@@ -67,7 +67,6 @@ class _ShellState extends State<_Shell> {
     (Icons.home_outlined, Icons.home_rounded, 'Today'),
     (Icons.calendar_month_outlined, Icons.calendar_month_rounded, 'History'),
     (Icons.leaderboard_outlined, Icons.leaderboard_rounded, 'Ranks'),
-    (Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
   ];
 
   /// Admins also get the puzzle upload.
@@ -110,11 +109,11 @@ class _ShellState extends State<_Shell> {
       HomeScreen(
         onPlayToday: _play,
         onOpen: (p) => _play(puzzle: p),
-        onOpenProfile: () => _select(3),
+        // No Profile tab: the avatar on Home opens it.
+        onOpenProfile: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen())),
       ),
       HistoryScreen(onOpen: (p) => _play(puzzle: p)),
       LeaderboardScreen(key: _leaderboard),
-      const ProfileScreen(),
       if (admin) const AdminScreen(),
     ];
     final destinations = [..._destinations, if (admin) _admin];
