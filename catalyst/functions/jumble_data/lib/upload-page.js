@@ -841,7 +841,7 @@ function uploadPage() {
 			// A draft from the GPT has its answers; one whose slot is taken is left out.
 			const rows = all.filter((p) => p.publishDate >= today)
 				.filter((p) => p.published || !live.has(p.publishDate + '/' + p.slot))
-				.sort((a, b) => a.publishAt - b.publishAt);
+				.sort((a, b) => b.publishAt - a.publishAt);
 			const when = (ms) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 			drafts = {};
 			listed = {};
