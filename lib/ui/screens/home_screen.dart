@@ -131,23 +131,30 @@ class HomeScreen extends StatelessWidget {
                         size: 60,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                   ],
+                  // The logo takes all the room between the avatar and the
+                  // buttons, so it is as large as each phone allows (capped on
+                  // tablets), and the same on iPhone and Android.
                   Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Image.asset(
-                        'assets/images/blujem_logo.png',
-                        // About two-fifths of the screen wide, so it reads the same on any phone.
-                        width: (MediaQuery.sizeOf(context).width * 0.44).clamp(140.0, 230.0),
-                        fit: BoxFit.contain,
-                        semanticLabel: 'BluJem',
+                    child: LayoutBuilder(
+                      builder: (context, box) => Align(
+                        alignment: Alignment.centerLeft,
+                        child: Image.asset(
+                          // Cropped to the logo itself, so it sits right beside the avatar.
+                          'assets/images/blujem_logo_tight.png',
+                          width: box.maxWidth.clamp(0.0, 260.0),
+                          fit: BoxFit.contain,
+                          semanticLabel: 'BluJem',
+                        ),
                       ),
                     ),
                   ),
                   Builder(
                     builder: (button) => IconButton(
                       tooltip: 'Share BluJem',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
                       onPressed: () => shareApp(button, stats: stats),
                       icon: const Icon(Icons.ios_share_rounded),
                     ),
