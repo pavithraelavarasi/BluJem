@@ -99,7 +99,9 @@ class HomeScreen extends StatelessWidget {
     final todayIso = puzzleDate(DateTime.now());
     final slots = Slot.forDate(todayIso);
     final nowSlot = slots.lastWhere((s) => !slotStart(todayIso, s).isAfter(DateTime.now()), orElse: () => slots.first);
-    final beforeFirst = slotStart(todayIso, slots.first).isAfter(DateTime.now());
+    // The large row: today's puzzle on offer when it is one of today's, else
+    // the slot for this hour (the morning before 9 AM).
+    final featured = isToday && slots.contains(day.slotKind) ? day.slotKind : nowSlot;
 
     return Scaffold(
       body: SafeArea(
@@ -133,26 +135,30 @@ class HomeScreen extends StatelessWidget {
               Text('${_firstName(account?.displayName)}!', style: t.headlineMedium?.copyWith(color: p.accent)),
               Text(longDate(), style: TextStyle(color: p.inkSoft)),
               const SizedBox(height: 20),
-              _TodayCard(
-                headline: headline,
-                body: body,
-                button: button,
-                status: status,
-                slot: awaiting ? null : day.slotKind.heading,
-                onPlay: loading ? null : (isToday ? () => onOpen(day) : onPlayToday),
-              ),
-              const SizedBox(height: 20),
-              Text("Today's puzzles", style: t.titleMedium),
-              const SizedBox(height: 8),
+              // Today's three slots, one row each; the one for now — the puzzle
+              // on offer — is the large card, the other two stay small.
               for (final slot in slots)
-                _SlotTile(
-                  slot: slot,
-                  now: !beforeFirst && slot == nowSlot,
-                  puzzle: library.todaysPuzzles.where((p) => p.slotKind == slot).firstOrNull,
-                  locked: upcoming.any((u) => u.$1 == slot),
-                  solved: (p) => records.finished(p.id),
-                  onOpen: onOpen,
-                ),
+                if (slot == featured)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _TodayCard(
+                      headline: headline,
+                      body: body,
+                      button: button,
+                      status: status,
+                      slot: awaiting ? null : day.slotKind.heading,
+                      onPlay: loading ? null : (isToday ? () => onOpen(day) : onPlayToday),
+                    ),
+                  )
+                else
+                  _SlotTile(
+                    slot: slot,
+                    now: false,
+                    puzzle: library.todaysPuzzles.where((p) => p.slotKind == slot).firstOrNull,
+                    locked: upcoming.any((u) => u.$1 == slot),
+                    solved: (p) => records.finished(p.id),
+                    onOpen: onOpen,
+                  ),
               const SizedBox(height: 20),
               Row(
                 children: [
