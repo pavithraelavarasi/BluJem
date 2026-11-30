@@ -133,9 +133,8 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                   ],
-                  // The logo takes all the room between the avatar and the
-                  // buttons, so it is as large as each phone allows (capped on
-                  // tablets), and the same on iPhone and Android.
+                  // The logo beside the avatar, a medium size for each phone,
+                  // the same on iPhone and Android.
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, box) => Align(
@@ -143,7 +142,9 @@ class HomeScreen extends StatelessWidget {
                         child: Image.asset(
                           // Cropped to the logo itself, so it sits right beside the avatar.
                           'assets/images/blujem_logo_tight.png',
-                          width: box.maxWidth.clamp(0.0, 260.0),
+                          // Medium: about a third of the screen's width, so it keeps
+                          // the same proportion on every phone.
+                          width: (MediaQuery.sizeOf(context).width * 0.34).clamp(110.0, 170.0).clamp(0.0, box.maxWidth),
                           fit: BoxFit.contain,
                           semanticLabel: 'BluJem',
                         ),
