@@ -118,51 +118,33 @@ class HomeScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  // Signed in: their avatar, ringed by today's progress, and
-                  // their name; a guest sees the logo.
-                  if (account != null)
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(40),
-                        onTap: onOpenProfile,
-                        child: Row(
-                          children: [
-                            AvatarRing(
-                              avatar: context.watch<AvatarStore>().avatar,
-                              progress: solvedToday / slots.length,
-                              badge: '$solvedToday/${slots.length}',
-                              size: 60,
-                            ),
-                            const SizedBox(width: 12),
-                            Flexible(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _firstName(account.displayName),
-                                    style: t.titleLarge,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    '$solvedToday of ${slots.length} solved today',
-                                    style: TextStyle(color: p.inkSoft, fontSize: 13),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                  // Signed in: their avatar, ringed by today's progress (tap for
+                  // the profile), with the logo beside it; a guest sees the logo.
+                  if (account != null) ...[
+                    InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: onOpenProfile,
+                      child: AvatarRing(
+                        avatar: context.watch<AvatarStore>().avatar,
+                        progress: solvedToday / slots.length,
+                        badge: '$solvedToday/${slots.length}',
+                        size: 60,
                       ),
-                    )
-                  else ...[
-                    // About two-fifths of the screen wide, so it reads the same on any phone.
-                    Image.asset(
-                      'assets/images/blujem_logo.png',
-                      width: (MediaQuery.sizeOf(context).width * 0.42).clamp(140.0, 220.0),
-                      semanticLabel: 'BluJem',
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 12),
                   ],
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Image.asset(
+                        'assets/images/blujem_logo.png',
+                        // About two-fifths of the screen wide, so it reads the same on any phone.
+                        width: (MediaQuery.sizeOf(context).width * 0.44).clamp(140.0, 230.0),
+                        fit: BoxFit.contain,
+                        semanticLabel: 'BluJem',
+                      ),
+                    ),
+                  ),
                   Builder(
                     builder: (button) => IconButton(
                       tooltip: 'Share BluJem',
@@ -175,12 +157,14 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               // The name on a line of its own, so a long one wraps instead of being cut off.
+              // The name on a line of its own, so a long one wraps instead of being cut off.
+              Text('${greeting(DateTime.now())},', style: t.headlineMedium),
+              Text('${_firstName(account?.displayName)}!', style: t.headlineMedium?.copyWith(color: p.accent)),
               if (account != null)
-                Text('${greeting(DateTime.now())}!', style: t.headlineMedium)
-              else ...[
-                Text('${greeting(DateTime.now())},', style: t.headlineMedium),
-                Text('${_firstName(account?.displayName)}!', style: t.headlineMedium?.copyWith(color: p.accent)),
-              ],
+                Text(
+                  '$solvedToday of ${slots.length} solved today',
+                  style: TextStyle(color: p.success, fontWeight: FontWeight.w700),
+                ),
               Text(longDate(), style: TextStyle(color: p.inkSoft)),
               const SizedBox(height: 20),
               // Today's three slots, one row each; the one for now — the puzzle
