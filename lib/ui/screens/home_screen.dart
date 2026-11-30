@@ -96,7 +96,7 @@ class HomeScreen extends StatelessWidget {
 
     // Every one of today's slots, the one for this hour highlighted: the
     // latest whose time has come (none before 9 AM).
-    final todayIso = indiaDate(DateTime.now());
+    final todayIso = puzzleDate(DateTime.now());
     final slots = Slot.forDate(todayIso);
     final nowSlot = slots.lastWhere((s) => !slotStart(todayIso, s).isAfter(DateTime.now()), orElse: () => slots.first);
     final beforeFirst = slotStart(todayIso, slots.first).isAfter(DateTime.now());
@@ -173,7 +173,7 @@ class HomeScreen extends StatelessWidget {
                     value:
                         medalFor(
                           library.todaysPuzzles.where((p) => records.finished(p.id)).length,
-                          ofDay: Slot.forDate(indiaDate(DateTime.now())).length,
+                          ofDay: Slot.forDate(puzzleDate(DateTime.now())).length,
                         ) ??
                         '—',
                     icon: Icons.emoji_events_outlined,

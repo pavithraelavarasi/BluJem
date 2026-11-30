@@ -147,10 +147,16 @@ class Puzzle {
 
   Slot get slotKind => Slot.tryParse(slot) ?? Slot.defaultFor(publishDate);
 
-  /// When it goes live: as stored, or for an older sheet its day's first slot.
-  DateTime get releasedAt => publishAt > 0
-      ? DateTime.fromMillisecondsSinceEpoch(publishAt, isUtc: true)
-      : (DateTime.tryParse(publishDate) == null ? DateTime.utc(1970) : slotStart(publishDate, slotKind));
+  /// When it goes live on this phone: its slot's time on the phone's own
+  /// clock, or for a morning one published later than that, the moment it
+  /// was published (the server stores that off the whole minute).
+  DateTime get releasedAt {
+    final published = publishAt > 0 ? DateTime.fromMillisecondsSinceEpoch(publishAt, isUtc: true) : null;
+    if (DateTime.tryParse(publishDate) == null) return published ?? DateTime.utc(1970);
+    final local = slotStart(publishDate, slotKind).toUtc();
+    final onPublish = published != null && slotKind.opensOnPublish && publishAt % 60000 != 0;
+    return onPublish && published.isAfter(local) ? published : local;
+  }
 
   /// The answers are not on the phone: words are checked by hash.
   bool get answersHidden => finalAnswer.isEmpty && finalHash.isNotEmpty;

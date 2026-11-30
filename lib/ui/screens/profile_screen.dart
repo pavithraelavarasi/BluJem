@@ -99,7 +99,7 @@ class ProfileScreen extends StatelessWidget {
                         value:
                             medalFor(
                               library.todaysPuzzles.where((p) => records.finished(p.id)).length,
-                              ofDay: Slot.forDate(indiaDate(DateTime.now())).length,
+                              ofDay: Slot.forDate(puzzleDate(DateTime.now())).length,
                             ) ??
                             '—',
                         icon: Icons.emoji_events_outlined,

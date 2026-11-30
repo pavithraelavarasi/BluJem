@@ -175,6 +175,8 @@ void main() {
 
     test('until the admin publishes the morning one, nothing of today is out', () async {
       final library = await at(DateTime.utc(2026, 12, 1, 3)); // 8:30 AM IST
+      // The server lists a morning one only once it is published.
+      library.debugSet(published: [evening]);
       expect(library.todaysPuzzles, isEmpty);
       // The morning one has no time to count down to; only the later ones do.
       expect(library.upcomingToday.map((u) => u.$1), [Slot.evening, Slot.night]);
@@ -196,7 +198,7 @@ void main() {
     test('a puzzle from before slots counts as its day\'s first', () {
       final old = Puzzle.fromJson({..._hidden().toJson(), 'slot': '', 'publishAt': 0, 'publishDate': '2026-11-08'});
       expect(old.slotKind, Slot.sunday);
-      expect(old.releasedAt, DateTime.utc(2026, 11, 8, 0, 30)); // Sunday, 6:00 IST
+      expect(old.releasedAt, DateTime(2026, 11, 8, 6).toUtc()); // Sunday, 6:00 on the phone
     });
   });
 

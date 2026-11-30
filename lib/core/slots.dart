@@ -1,14 +1,16 @@
 import 'package:intl/intl.dart';
 
-/// When each puzzle goes live, in India's time (UTC+5:30 all year). Every
+/// When each puzzle goes live, on the phone's own clock: 9 AM, 3 PM and 9 PM
+/// wherever the player is (India's admin publishes by India's date). Every
 /// day, Sunday included, has three four-word puzzles: morning, afternoon and
 /// night. The morning one opens when the admin publishes it, but not before
 /// 9:00; the afternoon one opens at 15:00 and the night one at 21:00.
 /// Sundays used to have one six-word Mega BluJem instead ([Slot.sunday]):
 /// none are taken any more, but those stored still open and show as before. The afternoon keeps its old name,
 /// evening, from when it was the second of two. The server's twin is
-/// catalyst/functions/jumble_data/lib/slots.js, which is what actually
-/// decides — this only says when to expect one.
+/// catalyst/functions/jumble_data/lib/slots.js, which hands a puzzle out
+/// once it is open somewhere in the world; the phone keeps it locked until
+/// its own time comes.
 enum Slot {
   morning(9, 4, 'Morning', opensOnPublish: true),
   evening(15, 4, 'Afternoon'),
@@ -48,14 +50,22 @@ bool isSunday(String isoDate) {
   return d != null && DateTime.utc(d.year, d.month, d.day).weekday == DateTime.sunday;
 }
 
-/// The earliest [slot] on [isoDate] goes live: the afternoon's and night's fixed time.
+/// The earliest [slot] on [isoDate] goes live on this phone: the afternoon's
+/// and night's fixed time, in the phone's own time zone.
 DateTime slotStart(String isoDate, Slot slot) {
   final d = DateTime.parse(isoDate);
-  return DateTime.utc(d.year, d.month, d.day, slot.hour).subtract(_istOffset);
+  return DateTime(d.year, d.month, d.day, slot.hour);
 }
 
-/// India's date at [now], yyyy-MM-dd — the puzzle day, wherever the phone is.
+/// The puzzle day on this phone at [now], yyyy-MM-dd: its own date.
+String puzzleDate(DateTime now) => DateFormat('yyyy-MM-dd').format(now.toLocal());
+
+/// India's date at [now], yyyy-MM-dd — the admin's day, for publishing.
 String indiaDate(DateTime now) => DateFormat('yyyy-MM-dd').format(now.toUtc().add(_istOffset));
+
+/// Whether this phone keeps India's time, where the server's push still
+/// tells players a puzzle is out; anywhere else the phone reminds itself.
+bool get onIndiaTime => DateTime.now().timeZoneOffset == _istOffset;
 
 /// Why [slot] cannot be on [isoDate], or null when it can.
 String? slotProblem(String isoDate, Slot slot) {

@@ -51,6 +51,8 @@ class ScoreRepository {
         ],
         'finalLetters': finalLetters,
         'finalRevealed': finalRevealed,
+        // Late (half points) goes by the player's own date: minutes from UTC.
+        'tzOffset': DateTime.now().timeZoneOffset.inMinutes,
       },
     );
     if (reply == null || reply['scored'] != true) return null;

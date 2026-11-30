@@ -53,8 +53,12 @@ Future<void> main() async {
   void allowScreenshots() => unawaited(NoScreenshot.instance.screenshotOn().catchError((Object _) => false));
   allowScreenshots();
   unawaited(auth.start());
-  // "A new BluJem is out", pushed when the admin publishes and when a timed slot opens.
-  unawaited(PuzzleReminders(onPuzzleOut: () => unawaited(library.sync())).start());
+  // "A new BluJem is out": pushed by the server on India's time; anywhere else
+  // the phone sets its own, for each puzzle it has that opens later.
+  final reminders = PuzzleReminders(onPuzzleOut: () => unawaited(library.sync()));
+  unawaited(reminders.start());
+  library.addListener(() => unawaited(reminders.schedule(library.comingUp)));
+  unawaited(reminders.schedule(library.comingUp));
   // Puzzles on every refresh; the player's record (finished on another
   // phone) at most every 10 minutes and the profile at most hourly, as they
   // rarely change: fewer reads on the server, nothing late for the player.

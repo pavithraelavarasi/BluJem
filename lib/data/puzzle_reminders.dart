@@ -4,11 +4,20 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/timezone.dart' as tz;
+
+import '../core/slots.dart';
+import '../models/puzzle.dart';
 
 /// "A new BluJem is out", pushed by the server the moment a puzzle opens:
 /// when the admin publishes the morning or Sunday one, and at 3 PM and 9 PM for the
 /// afternoon and night ones (catalyst/functions/jumble_data/lib/notify.js). Every phone
 /// listens on one Firebase topic, so there is no device list to keep.
+///
+/// That push comes at India's times, so only a phone on India's time listens
+/// for it. Anywhere else puzzles open at the phone's own 9 AM, 3 PM and 9 PM,
+/// and the phone reminds itself: [schedule] sets a notification for each
+/// published puzzle already downloaded, at the moment it opens there.
 ///
 /// With the app closed or in the background, Android shows the notification
 /// by itself. With it open, [onPuzzleOut] fetches the new puzzle and the
@@ -37,23 +46,29 @@ class PuzzleReminders {
   /// nicety, and without Firebase set up the app works as before.
   Future<void> start() async {
     if (kIsWeb) return;
+    final ready = Completer<void>();
+    _started = ready.future;
     try {
       await _plugin.initialize(
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
           iOS: DarwinInitializationSettings(),
         ),
+        onDidReceiveNotificationResponse: (_) => onPuzzleOut?.call(),
       );
-      // 1.27.0 scheduled weekly reminders on the phone at 10 AM and 4 PM.
-      // Nothing else is ever scheduled, so all of them go: nobody should be
-      // told about a puzzle that is not out.
+      // Whatever was set before (1.27.0's weekly 10 AM and 4 PM reminders,
+      // or puzzles since unpublished) goes: [schedule] sets them afresh.
       await _plugin.cancelAllPendingNotifications();
+      _ready = true;
       final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
       await android?.createNotificationChannel(_channel);
       await android?.requestNotificationsPermission();
     } catch (e) {
       debugPrint('Notifications not set up: $e');
+    } finally {
+      ready.complete();
     }
+    if (_pending != null) unawaited(schedule(_pending!));
 
     try {
       await Firebase.initializeApp();
@@ -68,6 +83,11 @@ class PuzzleReminders {
         debugPrint('Push not started: no APNs token');
         return;
       }
+      if (!onIndiaTime) {
+        // Its times are India's: here the phone reminds itself instead.
+        await messaging.unsubscribeFromTopic(topic);
+        return;
+      }
       await messaging.subscribeToTopic(topic);
       FirebaseMessaging.onMessage.listen(_showWhileOpen);
       FirebaseMessaging.onMessageOpenedApp.listen((_) => onPuzzleOut?.call());
@@ -76,6 +96,56 @@ class PuzzleReminders {
       debugPrint('Push not started: $e');
     }
   }
+
+  bool _ready = false;
+  Future<void>? _started;
+  List<Puzzle>? _pending;
+  String _scheduled = '';
+
+  /// Sets a notification for each of [comingUp] — published puzzles on the
+  /// phone that open later — at the moment it opens here; drops the rest. On
+  /// India's time the server's push does this, so nothing is set.
+  Future<void> schedule(List<Puzzle> comingUp) async {
+    if (kIsWeb) return;
+    _pending = comingUp;
+    if (_started == null) return;
+    await _started;
+    if (!_ready) return;
+    final list = onIndiaTime ? const <Puzzle>[] : comingUp;
+    final key = [for (final p in list) '${p.id}@${p.releasedAt.millisecondsSinceEpoch}'].join(',');
+    if (key == _scheduled) return;
+    _scheduled = key;
+    try {
+      await _plugin.cancelAllPendingNotifications();
+      for (final p in list) {
+        final (title, body) = _messageFor(p.slotKind);
+        await _plugin.zonedSchedule(
+          id: p.id.hashCode & 0x7fffffff,
+          scheduledDate: tz.TZDateTime.from(p.releasedAt.toUtc(), tz.UTC),
+          title: title,
+          body: body,
+          notificationDetails: NotificationDetails(
+            android: AndroidNotificationDetails(_channel.id, _channel.name, channelDescription: _channel.description),
+            iOS: const DarwinNotificationDetails(),
+          ),
+          // Within a few minutes of the time; exact alarms need a permission
+          // Play keeps for alarm-clock apps.
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+      }
+    } catch (e) {
+      _scheduled = '';
+      debugPrint('Could not set the puzzle reminders: $e');
+    }
+  }
+
+  /// The server's wording (catalyst/functions/jumble_data/lib/notify.js).
+  static (String, String) _messageFor(Slot slot) => switch (slot) {
+    Slot.sunday => ("Sunday's Mega BluJem is out", 'Six words and a cartoon riddle — tap to play.'),
+    Slot.morning => ("This morning's BluJem is out", 'Four new words and a cartoon riddle — tap to play.'),
+    Slot.evening => ("This afternoon's BluJem is out", 'Four new words and a cartoon riddle — tap to play.'),
+    Slot.night => ("Tonight's BluJem is out", 'Four new words and a cartoon riddle — tap to play.'),
+  };
 
   /// On iOS, Firebase can only join the topic once Apple has handed the phone
   /// its push token, which can take a few seconds after the first launch.

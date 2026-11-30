@@ -107,4 +107,40 @@ function isReleased(row, now = Date.now()) {
 	return releaseTime(row) <= now;
 }
 
-module.exports = { SLOTS, isIsoDate, isSunday, slotsFor, defaultSlot, slotProblem, publishAt, openingTime, isTimedOpening, indiaDate, releaseTime, isReleased };
+/**
+ * Puzzles open at the phone's own 9:00, 15:00 and 21:00 (the app decides,
+ * lib/core/slots.dart), so a player in New York gets the 28th's night puzzle
+ * at 21:00 on the 28th there. The server hands a puzzle out once it is open
+ * somewhere: its slot's time in the first time zone to reach it (UTC+14), or
+ * the moment the admin published a morning one, if that is later. The app
+ * downloads it then and keeps it locked until its own time.
+ */
+const EARLIEST_ZONE_MS = 14 * 3600 * 1000;
+
+function openSomewhereAt(row) {
+	const date = String(row.PublishDate || '');
+	if (!isIsoDate(date)) return releaseTime(row);
+	const slot = SLOTS[row.Slot] ? row.Slot : defaultSlot(date);
+	const [y, m, d] = date.split('-').map(Number);
+	const first = Date.UTC(y, m - 1, d, SLOTS[slot].hour) - EARLIEST_ZONE_MS;
+	const stored = Number(row.PublishAt || 0);
+	// Off the whole minute: a morning one opened when it was published.
+	if (SLOTS[slot].onPublish && stored > 0 && !isTimedOpening(stored)) return Math.max(first, stored);
+	return first;
+}
+
+function isOutSomewhere(row, now = Date.now()) {
+	return openSomewhereAt(row) <= now;
+}
+
+/**
+ * The player's date at [now], from the phone's offset from UTC in minutes
+ * (+330 in India, -300 in New York). Older apps send none: India's.
+ */
+function playerDate(now = Date.now(), offsetMinutes) {
+	const n = Number(offsetMinutes);
+	const offset = Number.isFinite(n) ? Math.max(-12 * 60, Math.min(14 * 60, Math.round(n))) : 330;
+	return new Date(now + offset * 60000).toISOString().slice(0, 10);
+}
+
+module.exports = { SLOTS, isIsoDate, isSunday, slotsFor, defaultSlot, slotProblem, publishAt, openingTime, isTimedOpening, indiaDate, releaseTime, isReleased, openSomewhereAt, isOutSomewhere, playerDate };

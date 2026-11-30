@@ -40,7 +40,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
     final day = _day;
     final puzzles = day == null ? library.available : (puzzleDays[day] ?? const <Puzzle>[]);
-    final today = indiaDate(DateTime.now());
+    final today = puzzleDate(DateTime.now());
 
     return Scaffold(
       body: SafeArea(

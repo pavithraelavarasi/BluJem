@@ -40,12 +40,12 @@ void main() {
     }
   });
 
-  group('slots (India time)', () {
+  group("slots (the phone's own time)", () {
     test('morning no earlier than 9:00, Sunday 6:00, the afternoon at 15:00, the night at 21:00', () {
-      expect(slotStart('2026-12-01', Slot.morning), DateTime.utc(2026, 12, 1, 3, 30));
-      expect(slotStart('2026-12-01', Slot.evening), DateTime.utc(2026, 12, 1, 9, 30));
-      expect(slotStart('2026-12-01', Slot.night), DateTime.utc(2026, 12, 1, 15, 30));
-      expect(slotStart('2026-12-06', Slot.sunday), DateTime.utc(2026, 12, 6, 0, 30));
+      expect(slotStart('2026-12-01', Slot.morning), DateTime(2026, 12, 1, 9));
+      expect(slotStart('2026-12-01', Slot.evening), DateTime(2026, 12, 1, 15));
+      expect(slotStart('2026-12-01', Slot.night), DateTime(2026, 12, 1, 21));
+      expect(slotStart('2026-12-06', Slot.sunday), DateTime(2026, 12, 6, 6));
       expect(Slot.forDate('2026-12-05'), [Slot.morning, Slot.evening, Slot.night]);
       // Sunday has the same three; an old Mega BluJem still opens at 6:00.
       expect(Slot.forDate('2026-12-06'), [Slot.morning, Slot.evening, Slot.night]);
@@ -62,7 +62,9 @@ void main() {
       expect(slotProblem('2026-12-05', Slot.evening), isNull);
     });
 
-    test("the puzzle day is India's, wherever the phone is", () {
+    test("the puzzle day is the phone's own date; the admin's is India's", () {
+      expect(puzzleDate(DateTime(2026, 12, 1, 23, 59)), '2026-12-01');
+      expect(puzzleDate(DateTime(2026, 12, 2, 0, 1)), '2026-12-02');
       expect(indiaDate(DateTime.utc(2026, 12, 1, 18, 29)), '2026-12-01');
       expect(indiaDate(DateTime.utc(2026, 12, 1, 18, 30)), '2026-12-02');
     });

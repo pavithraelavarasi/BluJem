@@ -3,7 +3,7 @@
 const catalyst = require('zcatalyst-sdk-node');
 const crypto = require('crypto');
 const { Readable } = require('stream');
-const { SLOTS, defaultSlot, publishAt, openingTime, isReleased, isIsoDate, indiaDate } = require('./lib/slots');
+const { SLOTS, defaultSlot, publishAt, openingTime, isIsoDate, indiaDate, isOutSomewhere, playerDate } = require('./lib/slots');
 const { asBool, puzzleFromRow, playerView, answersOf, isComplete } = require('./lib/puzzle-views');
 const { patternOf, cleanPattern, cleanFinalAnswer } = require('./lib/puzzle-text');
 const { prepareUpload, cartoonKey, imageType } = require('./lib/upload');
@@ -131,8 +131,8 @@ function cleanPuzzleRow(row) {
 // ------------------------------------------------------------------ puzzles
 
 /**
- * The puzzles a caller may see. Players: published, released (their slot's
- * time has come), from HISTORY_START on, answers hashed. Admins: every
+ * The puzzles a caller may see. Players: published, open somewhere in the
+ * world (the app keeps each locked until the phone's own time), from HISTORY_START on, answers hashed. Admins: every
  * published one, upcoming too, answers and all — with `all`, unpublished
  * uploads as well.
  */
@@ -144,7 +144,7 @@ async function listPuzzles(app, caller, body, res) {
 	const from = historyStart();
 	const hashed = stripForAll() || Number(body.client || 0) >= 2;
 	const puzzles = rows
-		.filter((row) => admin || (isReleased(row, now) && isComplete(row) && (!from || String(row.PublishDate) >= from)))
+		.filter((row) => admin || (isOutSomewhere(row, now) && isComplete(row) && (!from || String(row.PublishDate) >= from)))
 		.map((row) => (admin || !hashed ? puzzleFromRow(row) : playerView(row)));
 	return sendJson(res, 200, { puzzles, serverTime: now });
 }
@@ -521,7 +521,7 @@ async function streamSheet(app, caller, body, res) {
 		const where = keys.map((k) => `SheetKey = '${quote(k)}'`).join(' OR ');
 		const rows = (await zcql(app, `SELECT * FROM ${PUZZLES} WHERE ${where}`))
 			.map((r) => r[PUZZLES]).filter(Boolean);
-		if (!rows.some((r) => asBool(r.Published) && isReleased(r))) {
+		if (!rows.some((r) => asBool(r.Published) && isOutSomewhere(r))) {
 			return sendJson(res, 404, { error: 'That puzzle is not out yet.' });
 		}
 		releasedSheets.add(key);
@@ -720,7 +720,7 @@ async function publishedPuzzle(app, puzzleId) {
 		`SELECT * FROM ${PUZZLES} WHERE PuzzleId = '${quote(puzzleId)}'`
 	);
 	const row = rows.map((r) => r[PUZZLES]).filter(Boolean)[0];
-	return row && asBool(row.Published) && isReleased(row) ? row : null;
+	return row && asBool(row.Published) && isOutSomewhere(row) ? row : null;
 }
 
 /**
@@ -828,7 +828,7 @@ async function submitScore(app, caller, body, res) {
 		played: body,
 		serverHints,
 		seconds,
-		late: indiaDate(now) > String(puzzle.PublishDate || '')
+		late: playerDate(now, body.tzOffset) > String(puzzle.PublishDate || '')
 	});
 
 	// Asking for the answers is not solving: the run is closed at nothing

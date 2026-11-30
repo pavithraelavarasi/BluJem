@@ -124,21 +124,31 @@ class PuzzleLibrary extends ChangeNotifier {
 
   // ------------------------------------------------------------- the day
 
-  /// The puzzle day is India's, wherever the phone is.
-  String get _today => indiaDate(_clock());
+  /// The puzzle day is the phone's own date.
+  String get _today => puzzleDate(_clock());
 
   /// Today's puzzles that are out, in slot order (morning, afternoon, night).
   List<Puzzle> get todaysPuzzles => available.where((p) => p.publishDate == _today).toList().reversed.toList();
 
-  /// Today's fixed-time slots still to come (afternoon, night), with when each
-  /// opens. The morning and Sunday ones have no time to wait for: they open
-  /// when the admin publishes them.
+  /// Today's slots still to come, with when each opens: the afternoon and
+  /// night at their time; the morning only once it is published and here,
+  /// waiting for 9 AM on this phone (until then it opens when published).
   List<(Slot, DateTime)> get upcomingToday {
     final now = _clock().toUtc();
+    DateTime? opens(Slot slot) => slot.opensOnPublish
+        ? _published.where((p) => p.publishDate == _today && p.slotKind == slot).firstOrNull?.releasedAt
+        : slotStart(_today, slot);
     return [
       for (final slot in Slot.forDate(_today))
-        if (!slot.opensOnPublish && slotStart(_today, slot).isAfter(now)) (slot, slotStart(_today, slot)),
+        if (opens(slot) case final at? when at.isAfter(now)) (slot, at),
     ];
+  }
+
+  /// Published puzzles here on the phone that open later — today's night,
+  /// tomorrow's morning — for the phone to remind the player of itself.
+  List<Puzzle> get comingUp {
+    final now = _clock().toUtc();
+    return _published.where((p) => p.releasedAt.isAfter(now)).toList();
   }
 
   Timer? _nextSlot;
@@ -148,7 +158,7 @@ class PuzzleLibrary extends ChangeNotifier {
   void _scheduleNextSlot() {
     _nextSlot?.cancel();
     final now = _clock().toUtc();
-    final tomorrow = indiaDate(now.add(const Duration(days: 1)));
+    final tomorrow = puzzleDate(now.add(const Duration(days: 1)));
     final next = [
       for (final day in [_today, tomorrow])
         for (final slot in Slot.forDate(day)) slotStart(day, slot),

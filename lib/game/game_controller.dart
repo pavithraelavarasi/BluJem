@@ -338,7 +338,7 @@ class GameController extends ChangeNotifier {
   Future<ScoreStart?>? _startCall;
 
   /// A puzzle from an earlier day: solved now, it earns half points.
-  bool get earnsHalf => puzzle.publishDate.compareTo(indiaDate(_clock())) < 0;
+  bool get earnsHalf => puzzle.publishDate.compareTo(puzzleDate(_clock())) < 0;
 
   /// Every word and the answer filled in, for a player who wants to see the
   /// solution. The run ends with nothing earned.
