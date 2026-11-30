@@ -212,8 +212,8 @@ function uploadPage() {
 		<figure class="preview hidden" id="wordlessPreviewBox"><img id="wordlessPreview" alt="Wordless cartoon to upload"><figcaption class="hint">This wordless cartoon will be uploaded.</figcaption></figure>
 		<div class="msg" id="sameMsg"></div>
 		<div class="modal hidden" id="sameModal" role="alertdialog" aria-modal="true" aria-labelledby="sameTitle"><div class="box"><div class="ico">!</div><h3 id="sameTitle">Pictures don't match</h3><p>The wordless cartoon isn't the same picture as the cartoon. Please choose the right one.</p><div class="acts"><button type="button" class="plain hidden" id="sameAnyway">Upload anyway</button><button type="button" class="primary" id="sameOk">OK</button></div></div></div>
-		<label for="text">Puzzle text <span class="hint">— one jumbled word per line, circled letters in CAPITALS; a blank line; then the answer boxes □ (or _), punctuation as printed. A new line in the boxes is where the answer wraps.</span></label>
-		<textarea id="text" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="aDRra&#10;tuYpT&#10;hcNRcu&#10;cRaoCD&#10;&#10;□□□-□□□-&#10;□□□"></textarea>
+		<div class="wordhead"><label for="text">Puzzle text <span class="hint">— one jumbled word per line, circled letters in CAPITALS; a blank line; then the answer boxes □ (or _), punctuation as printed. A new line in the boxes is where the answer wraps.</span></label><button type="button" class="shuffle" id="textExample" tabindex="-1" title="Fill in an example" aria-label="Fill in an example of the puzzle text">?</button></div>
+		<textarea id="text" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></textarea>
 		<button class="plain" id="checkBtn">Check</button>
 		<div class="msg" id="checkMsg"></div>
 
@@ -225,7 +225,7 @@ function uploadPage() {
 			<label for="final">Final answer <span class="hint">— letters in the boxes' order; punctuation comes from the boxes</span></label>
 			<input id="final" autocomplete="off" spellcheck="false" style="text-transform:uppercase">
 			<label for="quip">Quip <span class="hint">— optional: a short funny line for the bottom of the picture players share, e.g. "Fore! Can you crack it?"</span></label>
-			<input id="quip" maxlength="80" autocomplete="off" autocapitalize="sentences" placeholder="Fore! Can you crack it?">
+			<input id="quip" maxlength="80" autocomplete="off" autocapitalize="sentences">
 			<button class="primary" id="uploadBtn">Upload</button>
 		</div>
 		<div class="msg" id="uploadMsg"></div>
@@ -443,6 +443,17 @@ function uploadPage() {
 			el.setSelectionRange(end, end);
 		}
 		$('answers').classList.add('hidden');
+	};
+
+	// The ? next to Puzzle text fills in an example, for whoever has forgotten
+	// the format; the box itself starts empty.
+	const TEXT_EXAMPLE = ['aDRra', 'tuYpT', 'hcNRcu', 'cRaoCD', '', '□□□-□□□-', '□□□'].join('\\n');
+	$('textExample').onclick = () => {
+		const el = $('text');
+		if (el.value.trim() && !confirm('Replace what is in the box with an example?')) return;
+		el.value = TEXT_EXAMPLE;
+		el.dispatchEvent(new Event('input'));
+		el.focus();
 	};
 
 	const form = () => ({ date: $('date').value, slot: $('slot').value, text: $('text').value });
