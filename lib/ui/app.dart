@@ -110,6 +110,7 @@ class _ShellState extends State<_Shell> {
       HomeScreen(
         onPlayToday: _play,
         onOpen: (p) => _play(puzzle: p),
+        onOpenProfile: () => _select(3),
       ),
       HistoryScreen(onOpen: (p) => _play(puzzle: p)),
       LeaderboardScreen(key: _leaderboard),

@@ -38,37 +38,52 @@ class StreakPill extends StatelessWidget {
 
 /// A figure with its label, in a soft card.
 class StatTile extends StatelessWidget {
-  const StatTile({super.key, required this.label, required this.value, required this.icon});
+  const StatTile({super.key, required this.label, required this.value, required this.icon, this.onTap});
   final String label;
   final String value;
   final IconData icon;
 
+  /// Makes the tile open something, with a chevron to say so.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: p.card,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: p.rule),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 20, color: p.inkSoft),
-            const SizedBox(height: 8),
-            FittedBox(child: Text(value, style: Theme.of(context).textTheme.titleLarge)),
-            Text(
-              label,
-              style: TextStyle(color: p.inkSoft, fontSize: 12),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+    final tile = Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: onTap != null ? p.accent : p.rule, width: onTap != null ? 1.5 : 1),
       ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 20, color: onTap != null ? p.accent : p.inkSoft),
+              const Spacer(),
+              if (onTap != null) Icon(Icons.chevron_right_rounded, size: 20, color: p.accent),
+            ],
+          ),
+          const SizedBox(height: 8),
+          FittedBox(child: Text(value, style: Theme.of(context).textTheme.titleLarge)),
+          Text(
+            label,
+            style: TextStyle(color: p.inkSoft, fontSize: 12),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+    return Expanded(
+      child: onTap == null
+          ? tile
+          : Material(
+              color: Colors.transparent,
+              child: InkWell(borderRadius: BorderRadius.circular(18), onTap: onTap, child: tile),
+            ),
     );
   }
 }

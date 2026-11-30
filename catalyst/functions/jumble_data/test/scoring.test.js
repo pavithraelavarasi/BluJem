@@ -87,3 +87,11 @@ test('the perfect champion: words first, no peek, shuffle, hint or reveal, in ti
 	assert.equal(run({ late: true }).perfect, false);
 	assert.equal(run({ played: played({ finalLetters: 'YM' }) }).perfect, false);
 });
+
+test('an avatar is one of the animal faces, or nothing', () => {
+	const { cleanAvatar, AVATARS } = require('../lib/profile');
+	assert.equal(cleanAvatar('🦊'), '🦊');
+	assert.equal(cleanAvatar(' 🐼 '), '🐼');
+	assert.equal(cleanAvatar('<script>'), '');
+	assert.ok(AVATARS.length >= 12);
+});

@@ -11,7 +11,7 @@ const { uploadPage } = require('./lib/upload-page');
 const { keyMatches, cartoonSource, wordlessSource, prepareDraft, draftPlace } = require('./lib/gpt-upload');
 const { wordlessKey, isWordlessKey, cartoonKeysFor } = require('./lib/wordless');
 const { announceOnPublish, dueAtTimer, announce } = require('./lib/notify');
-const { cleanAbout, aboutProblem, aboutKey } = require('./lib/profile');
+const { cleanAbout, cleanAvatar, aboutProblem, aboutKey } = require('./lib/profile');
 
 /**
  * Puzzle and completion data for Daily Jumble.
@@ -921,17 +921,25 @@ async function submitScore(app, caller, body, res) {
 
 // ------------------------------------------------------------------ profiles
 
-async function readAbout(app, userId) {
+/** A player's About me and avatar, from their profile file; both '' when unset. */
+async function readProfileFile(app, userId) {
 	const bucket = app.stratus().bucket(BUCKET);
 	const head = await bucket.headObject(aboutKey(userId), { throwErr: false });
-	if (!head) return '';
+	if (!head) return { about: '', avatar: '' };
 	const chunks = [];
 	for await (const chunk of await bucket.getObject(aboutKey(userId))) chunks.push(Buffer.from(chunk));
 	try {
-		return cleanAbout(JSON.parse(Buffer.concat(chunks).toString('utf8')).about);
+		const j = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+		return { about: cleanAbout(j.about), avatar: cleanAvatar(j.avatar) };
 	} catch (error) {
-		return '';
+		return { about: '', avatar: '' };
 	}
+}
+
+async function writeProfileFile(app, userId, profile) {
+	const json = Buffer.from(JSON.stringify({ ...profile, updatedAt: Date.now() }));
+	await app.stratus().bucket(BUCKET)
+		.putObject(aboutKey(userId), Readable.from([json]), { overwrite: true, contentType: 'application/json' });
 }
 
 /**
@@ -946,9 +954,11 @@ async function getProfile(app, caller, body, res) {
 		userId = String(hit.userId);
 	}
 	const names = await handles(app, [userId]);
+	const profile = await readProfileFile(app, userId);
 	return sendJson(res, 200, {
 		name: names.get(userId) || 'Player',
-		about: await readAbout(app, userId),
+		about: profile.about,
+		avatar: profile.avatar,
 		you: userId === String(caller.id)
 	});
 }
@@ -958,10 +968,57 @@ async function saveAbout(app, caller, body, res) {
 	const about = cleanAbout(body.about);
 	const problem = aboutProblem(about);
 	if (problem) return sendJson(res, 400, { error: problem });
-	const json = Buffer.from(JSON.stringify({ about, updatedAt: Date.now() }));
-	await app.stratus().bucket(BUCKET)
-		.putObject(aboutKey(caller.id), Readable.from([json]), { overwrite: true, contentType: 'application/json' });
+	const current = await readProfileFile(app, caller.id);
+	await writeProfileFile(app, caller.id, { ...current, about });
 	return sendJson(res, 200, { about });
+}
+
+/** Saves the caller's avatar, one of lib/profile.js's AVATARS. */
+async function saveAvatar(app, caller, body, res) {
+	const avatar = cleanAvatar(body.avatar);
+	if (!avatar) return sendJson(res, 400, { error: 'Choose one of the avatars.' });
+	const current = await readProfileFile(app, caller.id);
+	await writeProfileFile(app, caller.id, { ...current, avatar });
+	return sendJson(res, 200, { avatar });
+}
+
+/**
+ * Every word the caller has cracked: for each puzzle they finished, its date,
+ * slot, the words and the final answer, newest first. Only puzzles they have
+ * finished, whose answers they have earned.
+ */
+async function crackedWords(app, caller, res) {
+	const done = await allRows(app, COMPLETIONS,
+		`SELECT PuzzleId, CompletedAt FROM ${COMPLETIONS} WHERE UserId = '${quote(caller.id)}'`);
+	const finishedAt = new Map();
+	for (const c of done) {
+		const id = String(c.PuzzleId || '');
+		if (id) finishedAt.set(id, Math.max(finishedAt.get(id) || 0, Number(c.CompletedAt || 0)));
+	}
+	const ids = [...finishedAt.keys()];
+	const puzzles = [];
+	for (let i = 0; i < ids.length; i += 100) {
+		const chunk = ids.slice(i, i + 100);
+		const rows = await zcql(app,
+			`SELECT * FROM ${PUZZLES} WHERE PuzzleId IN (${chunk.map((id) => `'${quote(id)}'`).join(', ')})`);
+		puzzles.push(...rows.map((r) => r[PUZZLES]).filter(Boolean));
+	}
+	const slotOrder = { morning: 0, sunday: 0, evening: 1, night: 2 };
+	const list = puzzles.map((row) => {
+		let words = [];
+		try { words = JSON.parse(row.Words || '[]'); } catch (e) { words = []; }
+		const date = String(row.PublishDate || '');
+		const slot = SLOTS[row.Slot] ? row.Slot : defaultSlot(date);
+		return {
+			puzzleId: String(row.PuzzleId),
+			date,
+			slot,
+			words: words.map((w) => cleanFinalAnswer(String(w.answer || '')).toUpperCase()).filter(Boolean),
+			finalAnswer: cleanFinalAnswer(String(row.FinalAnswer || '')),
+			completedAt: finishedAt.get(String(row.PuzzleId)) || 0
+		};
+	}).sort((a, b) => (b.date.localeCompare(a.date)) || ((slotOrder[b.slot] || 0) - (slotOrder[a.slot] || 0)));
+	return sendJson(res, 200, { puzzles: list, words: list.reduce((n, p) => n + p.words.length, 0) });
 }
 
 /** Every row of a query, however many pages it runs to. */
@@ -1145,6 +1202,8 @@ module.exports = async (req, res) => {
 			case 'scores/leaderboard': return await scoreBoard(app, caller, body, res);
 			case 'profile/get': return await getProfile(app, caller, body, res);
 			case 'profile/about': return await saveAbout(app, caller, body, res);
+			case 'profile/avatar': return await saveAvatar(app, caller, body, res);
+			case 'profile/words': return await crackedWords(app, caller, res);
 			default: return sendJson(res, 404, { error: `Unknown route: ${route}` });
 		}
 	} catch (error) {

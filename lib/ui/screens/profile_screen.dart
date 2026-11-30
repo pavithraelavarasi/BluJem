@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,7 +13,10 @@ import '../../models/records.dart';
 import '../feedback.dart';
 import '../share_card.dart';
 import '../theme.dart';
+import '../../data/avatar_store.dart';
+import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import 'words_screen.dart';
 
 /// Who is playing, their record, and their settings.
 class ProfileScreen extends StatelessWidget {
@@ -28,6 +33,9 @@ class ProfileScreen extends StatelessWidget {
     final feedback = context.watch<GameFeedback>();
     final account = auth.account;
     if (account == null) return const SizedBox.shrink();
+    final avatars = context.watch<AvatarStore>();
+    final ofDay = Slot.forDate(puzzleDate(DateTime.now())).length;
+    final solvedToday = library.todaysPuzzles.where((p) => records.finished(p.id)).length;
 
     return Scaffold(
       body: SafeArea(
@@ -35,33 +43,32 @@ class ProfileScreen extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 32),
           children: [
             const PageTitle('Profile'),
+            // The avatar, large, ringed by today's progress, with a pencil to change it.
+            Center(
+              child: AvatarRing(
+                avatar: avatars.avatar,
+                progress: solvedToday / ofDay,
+                badge: '$solvedToday/$ofDay',
+                size: 140,
+                onEdit: () => _chooseAvatar(context, avatars),
+              ),
+            ),
+            const SizedBox(height: 14),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
+              child: Column(
                 children: [
-                  CircleAvatar(
-                    radius: 32,
-                    backgroundColor: p.rows[2],
-                    child: Text(
-                      account.displayName.isEmpty ? '?' : account.displayName[0].toUpperCase(),
-                      style: t.headlineSmall,
-                    ),
+                  Text(account.displayName, style: t.headlineSmall, textAlign: TextAlign.center),
+                  Text(
+                    account.email,
+                    style: TextStyle(color: p.inkSoft),
+                    textAlign: TextAlign.center,
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(account.displayName, style: t.titleLarge, overflow: TextOverflow.ellipsis),
-                        Text(
-                          account.email,
-                          style: TextStyle(color: p.inkSoft),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '$solvedToday of $ofDay solved today',
+                    style: TextStyle(color: p.success, fontWeight: FontWeight.w700),
                   ),
-                  StreakPill(days: stats.currentStreak, safe: stats.solvedToday),
                 ],
               ),
             ),
@@ -94,14 +101,11 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   Row(
                     children: [
+                      _WordsTile(solved: stats.puzzlesCompleted),
+                      const SizedBox(width: 10),
                       StatTile(
                         label: "Today's medal",
-                        value:
-                            medalFor(
-                              library.todaysPuzzles.where((p) => records.finished(p.id)).length,
-                              ofDay: Slot.forDate(puzzleDate(DateTime.now())).length,
-                            ) ??
-                            '—',
+                        value: medalFor(solvedToday, ofDay: ofDay) ?? '—',
                         icon: Icons.emoji_events_outlined,
                       ),
                     ],
@@ -173,6 +177,18 @@ class ProfileScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _chooseAvatar(BuildContext context, AvatarStore avatars) async {
+    final picked = await pickAvatar(context, avatars.avatar);
+    if (picked == null || picked == avatars.avatar) return;
+    try {
+      await avatars.choose(picked);
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text("Couldn't save your avatar. Try again in a moment.")));
+    }
   }
 
   Future<void> _changeUsername(BuildContext context, String current) async {
@@ -345,4 +361,63 @@ class _AboutTileState extends State<_AboutTile> {
     );
     if (saved != null && mounted) setState(() => _about = saved);
   }
+}
+
+/// "Words": how many words the player has cracked; tap for all of them, by date.
+class _WordsTile extends StatefulWidget {
+  const _WordsTile({required this.solved});
+
+  /// Puzzles finished: when it changes, the count is fetched again.
+  final int solved;
+
+  @override
+  State<_WordsTile> createState() => _WordsTileState();
+}
+
+class _WordsTileState extends State<_WordsTile> {
+  int? _count;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_WordsTile old) {
+    super.didUpdateWidget(old);
+    if (old.solved != widget.solved) _load();
+  }
+
+  Timer? _retry;
+
+  /// Fetches the count; offline (say, the app just opened), it tries again
+  /// a little later rather than staying at "…".
+  Future<void> _load() async {
+    _retry?.cancel();
+    final list = await context.read<ProfileService>().crackedWords();
+    if (!mounted) return;
+    if (list == null) {
+      _retry = Timer(const Duration(seconds: 20), _load);
+      return;
+    }
+    setState(() => _count = list.fold<int>(0, (n, x) => n + x.words.length));
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => StatTile(
+    label: 'Words',
+    value: _count == null ? '…' : '$_count',
+    icon: Icons.menu_book_rounded,
+    onTap: () async {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WordsScreen()));
+      if (mounted) _load();
+    },
+  );
 }

@@ -11,15 +11,20 @@ import '../../models/puzzle.dart';
 import '../../models/records.dart';
 import '../share_card.dart';
 import '../theme.dart';
+import '../../data/avatar_store.dart';
+import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 
 /// Today at a glance: the newest puzzle out, every slot of today's (morning
 /// afternoon and night, or Sunday's Mega BluJem) with when a locked one opens, and
 /// the streak.
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.onPlayToday, required this.onOpen});
+  const HomeScreen({super.key, required this.onPlayToday, required this.onOpen, this.onOpenProfile});
   final VoidCallback onPlayToday;
   final ValueChanged<Puzzle> onOpen;
+
+  /// The avatar in the corner opens the profile.
+  final VoidCallback? onOpenProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -101,6 +106,7 @@ class HomeScreen extends StatelessWidget {
     final nowSlot = slots.lastWhere((s) => !slotStart(todayIso, s).isAfter(DateTime.now()), orElse: () => slots.first);
     // The large row: today's puzzle on offer when it is one of today's, else
     // the slot for this hour (the morning before 9 AM).
+    final solvedToday = library.todaysPuzzles.where((p) => records.finished(p.id)).length;
     final featured = isToday && slots.contains(day.slotKind) ? day.slotKind : nowSlot;
 
     return Scaffold(
@@ -112,13 +118,51 @@ class HomeScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  // About two-fifths of the screen wide, so it reads the same on any phone.
-                  Image.asset(
-                    'assets/images/blujem_logo.png',
-                    width: (MediaQuery.sizeOf(context).width * 0.42).clamp(140.0, 220.0),
-                    semanticLabel: 'BluJem',
-                  ),
-                  const Spacer(),
+                  // Signed in: their avatar, ringed by today's progress, and
+                  // their name; a guest sees the logo.
+                  if (account != null)
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(40),
+                        onTap: onOpenProfile,
+                        child: Row(
+                          children: [
+                            AvatarRing(
+                              avatar: context.watch<AvatarStore>().avatar,
+                              progress: solvedToday / slots.length,
+                              badge: '$solvedToday/${slots.length}',
+                              size: 60,
+                            ),
+                            const SizedBox(width: 12),
+                            Flexible(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _firstName(account.displayName),
+                                    style: t.titleLarge,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    '$solvedToday of ${slots.length} solved today',
+                                    style: TextStyle(color: p.inkSoft, fontSize: 13),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else ...[
+                    // About two-fifths of the screen wide, so it reads the same on any phone.
+                    Image.asset(
+                      'assets/images/blujem_logo.png',
+                      width: (MediaQuery.sizeOf(context).width * 0.42).clamp(140.0, 220.0),
+                      semanticLabel: 'BluJem',
+                    ),
+                    const Spacer(),
+                  ],
                   Builder(
                     builder: (button) => IconButton(
                       tooltip: 'Share BluJem',
@@ -131,8 +175,12 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               // The name on a line of its own, so a long one wraps instead of being cut off.
-              Text('${greeting(DateTime.now())},', style: t.headlineMedium),
-              Text('${_firstName(account?.displayName)}!', style: t.headlineMedium?.copyWith(color: p.accent)),
+              if (account != null)
+                Text('${greeting(DateTime.now())}!', style: t.headlineMedium)
+              else ...[
+                Text('${greeting(DateTime.now())},', style: t.headlineMedium),
+                Text('${_firstName(account?.displayName)}!', style: t.headlineMedium?.copyWith(color: p.accent)),
+              ],
               Text(longDate(), style: TextStyle(color: p.inkSoft)),
               const SizedBox(height: 20),
               // Today's three slots, one row each; the one for now — the puzzle

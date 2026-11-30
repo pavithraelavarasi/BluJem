@@ -23,7 +23,19 @@ function aboutProblem(about) {
 	return about.length > ABOUT_MAX ? `Keep it to ${ABOUT_MAX} characters (this is ${about.length}).` : null;
 }
 
-/** Where a player's About me is kept in Stratus. */
+/**
+ * The avatars a player can pick: animal faces, shown on Home and the profile
+ * (and to others who open them from the leaderboard). The first is the default.
+ */
+const AVATARS = ['🦊', '🐼', '🐯', '🦁', '🐸', '🐵', '🐨', '🐙', '🦉', '🐧', '🦄', '🐲', '🐱', '🐶', '🐰', '🐻', '🐝', '🦋', '🐢', '🦜'];
+
+/** [avatar] when it is one of [AVATARS], else ''. */
+function cleanAvatar(avatar) {
+	const a = String(avatar || '').trim();
+	return AVATARS.includes(a) ? a : '';
+}
+
+/** Where a player's About me (and avatar) is kept in Stratus. */
 const aboutKey = (userId) => `profiles/${userId}.json`;
 
-module.exports = { ABOUT_MAX, cleanAbout, aboutProblem, aboutKey };
+module.exports = { ABOUT_MAX, AVATARS, cleanAbout, cleanAvatar, aboutProblem, aboutKey };

@@ -12,6 +12,7 @@ import 'data/api_client.dart';
 import 'data/app_refresh.dart';
 import 'data/app_updates.dart';
 import 'data/auth_repository.dart';
+import 'data/avatar_store.dart';
 import 'data/hint_service.dart';
 import 'data/local_store.dart';
 import 'data/puzzle_library.dart';
@@ -45,6 +46,8 @@ Future<void> main() async {
   final hints = HintService(api, () => auth.signedIn);
   final game = GameController(library: library, records: records, scores: scores, hints: hints);
   final feedback = GameFeedback(store);
+  final profiles = ProfileService(api);
+  final avatars = AvatarStore(auth, profiles, store);
   unawaited(feedback.preload());
   // The plugin remembers protection across launches; only the game screen
   // turns it on, so the app always starts with it off. On Android the plugin
@@ -89,7 +92,8 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: refresh),
         Provider.value(value: scores),
         Provider.value(value: AdminService(api)),
-        Provider.value(value: ProfileService(api)),
+        Provider.value(value: profiles),
+        ChangeNotifierProvider.value(value: avatars),
         Provider.value(value: AppUpdates()),
       ],
       child: const BluJemApp(),
