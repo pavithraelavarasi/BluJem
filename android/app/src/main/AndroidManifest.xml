@@ -3,6 +3,9 @@
     <!-- New-puzzle reminders (flutter_local_notifications), kept across restarts. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Reminders on the minute a puzzle opens, where Android allows it (granted on 12 and 13;
+         on 14 and later only if the player turns on "Alarms & reminders"). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- The buzz when the phone is shaken to reshuffle. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Updates come from the backend, not a store: the app hands them to Android's installer. -->

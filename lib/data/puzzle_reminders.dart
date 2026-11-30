@@ -117,6 +117,10 @@ class PuzzleReminders {
     _scheduled = key;
     try {
       await _plugin.cancelAllPendingNotifications();
+      // On the minute where Android allows exact alarms; otherwise it may
+      // hold a reminder back up to an hour.
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      final exact = await android?.canScheduleExactNotifications() ?? false;
       for (final p in list) {
         final (title, body) = _messageFor(p.slotKind);
         await _plugin.zonedSchedule(
@@ -128,9 +132,9 @@ class PuzzleReminders {
             android: AndroidNotificationDetails(_channel.id, _channel.name, channelDescription: _channel.description),
             iOS: const DarwinNotificationDetails(),
           ),
-          // Within a few minutes of the time; exact alarms need a permission
-          // Play keeps for alarm-clock apps.
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: exact
+              ? AndroidScheduleMode.exactAllowWhileIdle
+              : AndroidScheduleMode.inexactAllowWhileIdle,
         );
       }
     } catch (e) {
