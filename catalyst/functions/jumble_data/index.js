@@ -703,9 +703,13 @@ function scoreRun({ answers, finalAnswer, played, serverHints, seconds, late = f
 
 	// Only what was earned is multiplied, so a revealed word stays at nothing
 	// however fast the rest went.
-	// Shuffles cost a little, before the multiplier, never below nothing.
+	// Shuffles cost a little, before the multiplier, never below nothing —
+	// only from apps that tell the player so (shuffleCost; Android 1.38.0
+	// counts shuffles for the perfect run but never says they cost points).
 	const shuffles = Math.max(0, Math.floor(Number(played.shuffles) || 0));
-	const shufflePenalty = Math.min(SHUFFLE_MAX, shuffles * SHUFFLE_POINTS, wordPoints + finalAnswerPoints);
+	const shufflePenalty = played.shuffleCost === true
+		? Math.min(SHUFFLE_MAX, shuffles * SHUFFLE_POINTS, wordPoints + finalAnswerPoints)
+		: 0;
 	const basePoints = wordPoints + finalAnswerPoints - shufflePenalty;
 	const multiplier = multiplierFor(seconds);
 	const fullPoints = basePoints * multiplier;

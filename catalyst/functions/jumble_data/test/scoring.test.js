@@ -97,7 +97,7 @@ test('an avatar is one of the animal faces, or nothing', () => {
 });
 
 test('each shuffle takes 2 points off, before the multiplier, at most 10', () => {
-	const played = (shuffles) => ({ words: [{ letters: 'MUSTY' }, { letters: 'NIFTY' }], finalLetters: 'MY', shuffles });
+	const played = (shuffles) => ({ words: [{ letters: 'MUSTY' }, { letters: 'NIFTY' }], finalLetters: 'MY', shuffles, shuffleCost: true });
 	const none = run({ played: played(0) });
 	assert.equal(none.shufflePenalty, 0);
 	const two = run({ played: played(2) });
@@ -106,4 +106,9 @@ test('each shuffle takes 2 points off, before the multiplier, at most 10', () =>
 	assert.equal(two.totalPoints, (none.basePoints - 4) * two.multiplier);
 	assert.equal(run({ played: played(40) }).shufflePenalty, 10);
 	assert.equal(two.perfect, false);
+	// An app that never told the player (Android 1.38.0) is not charged, but
+	// a shuffle still rules out the perfect run.
+	const untold = run({ played: { ...played(3), shuffleCost: undefined } });
+	assert.equal(untold.shufflePenalty, 0);
+	assert.equal(untold.perfect, false);
 });

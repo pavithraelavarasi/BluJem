@@ -57,6 +57,8 @@ class ScoreRepository {
         // For the 30 seconds a cartoon peek costs, and the perfect run.
         'cartoonPeek': cartoonPeek,
         'shuffles': shuffles,
+        // This app tells players a shuffle costs points, so the server charges it.
+        'shuffleCost': true,
         'timedOut': timedOut,
         // Late (half points) goes by the player's own date: minutes from UTC.
         'tzOffset': DateTime.now().timeZoneOffset.inMinutes,
