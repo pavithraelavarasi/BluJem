@@ -394,7 +394,8 @@ void main() {
   testWidgets("a past day that was published opens on its own date, not today's", (tester) async {
     final past = _liveChristmas();
     final yesterday = isoDate(dateOnly(DateTime.now()).subtract(const Duration(days: 1)));
-    final live = Puzzle.fromJson({...past.toJson(), 'publishDate': yesterday}, image: past.image);
+    // A slot of its own: without one, a Sunday's puzzle would count as an old Mega BluJem.
+    final live = Puzzle.fromJson({...past.toJson(), 'publishDate': yesterday, 'slot': 'morning'}, image: past.image);
     final day = _today();
     await _open(
       tester,
