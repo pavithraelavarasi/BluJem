@@ -657,6 +657,9 @@ const FINAL_POINTS = 30;
 /** Seconds, and the multiplier for finishing within them. Slower is 1x. */
 const MULTIPLIERS = [[60, 5], [90, 4], [120, 3], [180, 2]];
 
+/** Looking at the cartoon before the words are all solved adds this to the time. */
+const PEEK_SECONDS = 30;
+
 /** Faster than this is not a person solving a Jumble, and earns no multiplier. */
 const MIN_PLAUSIBLE_SECONDS = 15;
 
@@ -674,6 +677,10 @@ const lettersOf = (text) => String(text || '').toUpperCase().replace(/[^A-Z]/g, 
  * Pure, so the rules can be tested without a database.
  */
 function scoreRun({ answers, finalAnswer, played, serverHints, seconds, late = false }) {
+	// A peek at the cartoon before the words were done costs time, as if the
+	// clock had run 30 seconds longer.
+	const peeked = Boolean(played.cartoonPeek);
+	if (peeked && seconds != null) seconds += PEEK_SECONDS;
 	const words = answers.map((answer, i) => {
 		const word = (played.words || [])[i] || {};
 		const solved = lettersOf(word.letters) === lettersOf(answer) && lettersOf(answer) !== '';
@@ -698,8 +705,18 @@ function scoreRun({ answers, finalAnswer, played, serverHints, seconds, late = f
 	// Full points belong to the day a puzzle comes out; solved on a later
 	// day it earns half, rounded down.
 	const totalPoints = late ? Math.floor(fullPoints / 2) : fullPoints;
+	// The perfect champion: the four words first, then the cartoon and the
+	// answer, with no peek, no shuffle, no hint, nothing revealed, inside the
+	// time limit and on the puzzle's own day.
+	const perfect = words.length > 0
+		&& words.every((w) => w.solved && !w.revealed && w.hints === 0)
+		&& finalSolved && !played.finalRevealed
+		&& !peeked
+		&& !(Number(played.shuffles) > 0)
+		&& !played.timedOut
+		&& !late;
 	return {
-		words, wordPoints, finalAnswerPoints, basePoints, multiplier,
+		words, wordPoints, finalAnswerPoints, basePoints, multiplier, peeked, seconds, perfect,
 		// The extra the multiplier added, kept in the existing TimeBonus column.
 		timeBonus: fullPoints - basePoints,
 		latePenalty: fullPoints - totalPoints,
@@ -809,6 +826,7 @@ async function submitScore(app, caller, body, res) {
 				? Math.max(1, totalPoints / basePoints) : 1,
 			timeBonus: Number(row.TimeBonus || 0),
 			totalPoints,
+			perfect: asBool(row.Perfect),
 			rank: standing ? standing.rank : null
 		});
 	}
@@ -820,16 +838,18 @@ async function submitScore(app, caller, body, res) {
 
 	const now = Date.now();
 	const startedAt = row ? Number(row.StartedAt || 0) : 0;
-	const seconds = startedAt ? Math.round((now - startedAt) / 1000) : null;
+	const clockSeconds = startedAt ? Math.round((now - startedAt) / 1000) : null;
 
 	const score = scoreRun({
 		answers: words.map((w) => w.answer || ''),
 		finalAnswer: puzzle.FinalAnswer || '',
 		played: body,
 		serverHints,
-		seconds,
+		seconds: clockSeconds,
 		late: playerDate(now, body.tzOffset) > String(puzzle.PublishDate || '')
 	});
+	// The time as scored: a cartoon peek's 30 seconds included.
+	const seconds = score.seconds;
 
 	// Asking for the answers is not solving: the run is closed at nothing
 	// ('revealed'), and the player's totals and puzzle counts stay as they were.
@@ -845,7 +865,8 @@ async function submitScore(app, caller, body, res) {
 		TimeBonus: score.timeBonus,
 		TotalPoints: score.totalPoints,
 		CompletionTime: seconds == null ? 0 : seconds,
-		CompletedAt: now
+		CompletedAt: now,
+		Perfect: !gaveUp && score.perfect
 	};
 	if (row) await table.updateRow({ ROWID: row.ROWID, ...values });
 	else await table.insertRow({ ...values, StartedAt: 0, HintLevels: '{}' });
@@ -892,6 +913,8 @@ async function submitScore(app, caller, body, res) {
 		latePenalty: score.latePenalty,
 		totalPoints: score.totalPoints,
 		seconds,
+		peeked: score.peeked,
+		perfect: !gaveUp && score.perfect,
 		rank: standing ? standing.rank : null
 	});
 }

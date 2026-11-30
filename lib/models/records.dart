@@ -153,6 +153,8 @@ class PuzzleScore {
     required this.rank,
     required this.alreadyScored,
     this.latePenalty = 0,
+    this.perfect = false,
+    this.peeked = false,
   });
 
   final int wordPoints;
@@ -167,6 +169,13 @@ class PuzzleScore {
   /// The half taken off for solving a puzzle after its day.
   final int latePenalty;
 
+  /// The perfect champion's run: the words first, no cartoon peek, shuffle,
+  /// hint or reveal, inside the time limit, on its day.
+  final bool perfect;
+
+  /// The cartoon was looked at before the words were done: 30 seconds added.
+  final bool peeked;
+
   factory PuzzleScore.fromJson(Map<String, dynamic> j) {
     int n(String k, [int fallback = 0]) => (j[k] as num?)?.toInt() ?? fallback;
     final rank = n('rank');
@@ -180,6 +189,8 @@ class PuzzleScore {
       rank: rank > 0 ? rank : null,
       alreadyScored: j['alreadyScored'] == true,
       latePenalty: n('latePenalty'),
+      perfect: j['perfect'] == true,
+      peeked: j['peeked'] == true,
     );
   }
 }

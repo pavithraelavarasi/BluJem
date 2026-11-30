@@ -66,3 +66,24 @@ test('the admin player list joins accounts with their totals, most points first'
 		{ name: 'newbie', since: '2026-11-20', games: 0, points: 0 }
 	]);
 });
+
+test('a peek at the cartoon before the words adds 30 seconds to the time', () => {
+	const fast = run({ seconds: 55 });
+	assert.equal(fast.multiplier, 5);
+	const peeked = run({ seconds: 55, played: { words: [{ letters: 'MUSTY' }, { letters: 'NIFTY' }], finalLetters: 'MY', cartoonPeek: true } });
+	assert.equal(peeked.seconds, 85);
+	assert.equal(peeked.multiplier, 4);
+	assert.equal(peeked.perfect, false);
+});
+
+test('the perfect champion: words first, no peek, shuffle, hint or reveal, in time, on its day', () => {
+	const played = (extra) => ({ words: [{ letters: 'MUSTY' }, { letters: 'NIFTY' }], finalLetters: 'MY', ...extra });
+	assert.equal(run().perfect, true);
+	assert.equal(run({ played: played({ shuffles: 1 }) }).perfect, false);
+	assert.equal(run({ played: played({ timedOut: true }) }).perfect, false);
+	assert.equal(run({ played: played({ finalRevealed: true }) }).perfect, false);
+	assert.equal(run({ played: { ...played(), words: [{ letters: 'MUSTY', hintsUsed: 1 }, { letters: 'NIFTY' }] } }).perfect, false);
+	assert.equal(run({ serverHints: { 2: 1 } }).perfect, false);
+	assert.equal(run({ late: true }).perfect, false);
+	assert.equal(run({ played: played({ finalLetters: 'YM' }) }).perfect, false);
+});

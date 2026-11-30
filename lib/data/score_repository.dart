@@ -39,6 +39,9 @@ class ScoreRepository {
     List<PlayedWord> words,
     String finalLetters, {
     required bool finalRevealed,
+    bool cartoonPeek = false,
+    int shuffles = 0,
+    bool timedOut = false,
   }) async {
     if (!available) return null;
     final reply = await _api.tryPost(
@@ -51,6 +54,10 @@ class ScoreRepository {
         ],
         'finalLetters': finalLetters,
         'finalRevealed': finalRevealed,
+        // For the 30 seconds a cartoon peek costs, and the perfect run.
+        'cartoonPeek': cartoonPeek,
+        'shuffles': shuffles,
+        'timedOut': timedOut,
         // Late (half points) goes by the player's own date: minutes from UTC.
         'tzOffset': DateTime.now().timeZoneOffset.inMinutes,
       },

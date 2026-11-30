@@ -39,9 +39,10 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   final _pages = PageController();
   final _keys = FocusNode(debugLabel: 'board keys');
 
-  /// The cartoon comes first; the jumbled words are one swipe to the right.
-  static const _cartoonPage = 0, _wordsIndex = 1;
-  int _page = _cartoonPage;
+  /// The jumbled words come first; the cartoon is one swipe to the right,
+  /// opened for free once the words are solved (a peek before costs time).
+  static const _wordsIndex = 0, _cartoonPage = 1;
+  int _page = _wordsIndex;
 
   /// The row last tapped or touched; hints and the underscore follow it.
   int? _focus;
@@ -139,9 +140,12 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     if (!game.started) _congratulated = _celebrate = false;
     final ready = _isFinalReady;
     if (ready && !_finalReady) {
-      // After the last word's own feedback, so the two do not run together.
+      // After the last word's own feedback, so the two do not run together;
+      // the cartoon opens for the answer.
       Future.delayed(const Duration(milliseconds: 400), () {
-        if (mounted && _isFinalReady) feedback.finalReady();
+        if (!mounted || !_isFinalReady) return;
+        feedback.finalReady();
+        if (_page != _cartoonPage) _goToPage(_cartoonPage);
       });
     }
     _finalReady = ready;
@@ -170,6 +174,31 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
 
   void _goToPage(int page) =>
       _pages.animateToPage(page, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+
+  /// "See Cartoon": free once the words are solved; before, it asks first,
+  /// as a peek adds [GameController.peekSeconds] to the time.
+  Future<void> _seeCartoon() async {
+    if (game.peekCosts) {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Peek at the cartoon?'),
+          content: const Text(
+            'The cartoon opens free once all four words are solved. '
+            'Peeking now adds ${GameController.peekSeconds} seconds to your time, '
+            'and the run can no longer be a Perfect Champion.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep solving')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Peek (+30 s)')),
+          ],
+        ),
+      );
+      if (yes != true || !mounted) return;
+      game.peekCartoon();
+    }
+    _goToPage(_cartoonPage);
+  }
 
   void _onPageChanged(int page) {
     setState(() => _page = page);
@@ -387,37 +416,24 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                   page: _page,
                   solved: [for (final w in board.words) w.solved],
                   nudge: !feedback.pagerLearned,
-                  onPage: _goToPage,
+                  onWords: () => _goToPage(_wordsIndex),
+                  onCartoon: _seeCartoon,
                 ),
               ),
               Expanded(
                 child: PageView(
                   controller: _pages,
                   onPageChanged: _onPageChanged,
+                  // No swiping on to the cartoon while a peek would cost time:
+                  // "See Cartoon" asks first.
+                  physics: game.peekCosts ? const NeverScrollableScrollPhysics() : null,
                   children: [
-                    // The cartoon fills the whole page down to the answer row;
-                    // the bouncing arrow sits at its right edge, pointing to
-                    // the words, until they are all solved.
-                    Stack(
-                      children: [
-                        Positioned.fill(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
-                            child: CartoonView(puzzle: puzzle),
-                          ),
-                        ),
-                        if (!board.allWordsSolved)
-                          Positioned(
-                            right: 4,
-                            top: 0,
-                            bottom: 0,
-                            child: Center(
-                              child: SwipeArrow(label: 'Swipe for words', onTap: () => _goToPage(_wordsIndex)),
-                            ),
-                          ),
-                      ],
-                    ),
                     _wordsPage(context, active),
+                    // The cartoon fills the whole page down to the answer row.
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+                      child: CartoonView(puzzle: puzzle),
+                    ),
                   ],
                 ),
               ),
@@ -892,11 +908,17 @@ class _FinalCardState extends State<_FinalCard> with SingleTickerProviderStateMi
 
 /// Word progress on one side, the way to the other page on the other.
 class _PagerBar extends StatelessWidget {
-  const _PagerBar({required this.page, required this.solved, required this.nudge, required this.onPage});
+  const _PagerBar({
+    required this.page,
+    required this.solved,
+    required this.nudge,
+    required this.onWords,
+    required this.onCartoon,
+  });
   final int page;
   final List<bool> solved;
   final bool nudge;
-  final ValueChanged<int> onPage;
+  final VoidCallback onWords, onCartoon;
 
   @override
   Widget build(BuildContext context) {
@@ -907,17 +929,17 @@ class _PagerBar extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         child: page == 0
             ? Row(
-                key: const ValueKey('cartoon'),
+                key: const ValueKey('words'),
                 children: [
                   progress,
                   const Spacer(),
-                  PagerHint(label: 'See Words', forward: true, nudge: nudge, onTap: () => onPage(1)),
+                  PagerHint(label: 'See Cartoon', forward: true, nudge: nudge, onTap: onCartoon),
                 ],
               )
             : Row(
-                key: const ValueKey('words'),
+                key: const ValueKey('cartoon'),
                 children: [
-                  PagerHint(label: 'See Cartoon', forward: false, nudge: nudge, onTap: () => onPage(0)),
+                  PagerHint(label: 'See Words', forward: false, nudge: nudge, onTap: onWords),
                   const Spacer(),
                   progress,
                 ],

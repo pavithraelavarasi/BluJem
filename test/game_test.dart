@@ -109,6 +109,30 @@ void main() {
       game.dispose();
     });
 
+    test('a peek at the cartoon before the words are done costs 30 seconds, once', () {
+      final game = gameWith(libraryWith([samplePuzzle(id: 'today', publishDate: '2026-10-28')]));
+      expect(game.peekCosts, isFalse); // not started
+      game.start();
+      now = now.add(const Duration(seconds: 40));
+      game.tick();
+      expect(game.peekCosts, isTrue);
+      game.peekCartoon();
+      expect(game.cartoonPeeked, isTrue);
+      expect(game.remainingSeconds, 230);
+      game.peekCartoon();
+      expect(game.remainingSeconds, 230);
+      expect(game.peekCosts, isFalse);
+      game.dispose();
+    });
+
+    test('shuffles are counted for the perfect run', () {
+      final game = gameWith(libraryWith([samplePuzzle(id: 'today', publishDate: '2026-10-28')]));
+      game.start();
+      expect(game.shuffles, 0);
+      if (game.rescramble()) expect(game.shuffles, 1);
+      game.dispose();
+    });
+
     test('running out of time leaves practice mode, unscored by time', () {
       final game = gameWith(libraryWith([samplePuzzle(id: 'today', publishDate: '2026-10-28')]));
       game.start();

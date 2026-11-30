@@ -622,14 +622,16 @@ class HowToPlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final steps = [
-      'The puzzle opens on the cartoon. Swipe left (or tap the arrow) to see the jumbled words.',
+      'The puzzle opens on the jumbled words. The cartoon waits until all four are solved — '
+          'peek early and ${GameController.peekSeconds} seconds go on your time.',
       'Unscramble each word. Tap its letters in order: R A J A → tap A, J, A, R → A J A R. '
           'Or drag a letter to where it goes. A word fills with colour once it is right: tap its ✓ to see what it means.',
       'Tap a formed letter to go back to it. '
           '${Theme.of(context).platform == TargetPlatform.macOS ? 'On a keyboard, type letters and press Backspace to undo.' : 'Shake the phone to mix the unsolved letters again.'}',
       'The circled letters drop into the answer row at the bottom.',
-      'Swipe back to the cartoon, read the riddle, and arrange the circled letters into the answer.',
-      'The faster you finish, the more you score.',
+      'Then the cartoon opens: read the riddle and arrange the circled letters into the answer.',
+      'The faster you finish, the more you score. Words first, no peeking, no shuffles, no hints, '
+          'inside the time: that is a Perfect Champion.',
     ];
     return Column(
       children: [
@@ -879,6 +881,15 @@ class _CompletionBody extends StatelessWidget {
                 _Stat(label: 'Points', value: score != null ? '+${score.totalPoints}' : (game.scoring ? '…' : '–')),
               ],
             ),
+            if (game.cartoonPeeked && !game.timedOut) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Includes ${GameController.peekSeconds} seconds for peeking at the cartoon before the words were done.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: p.inkSoft, fontSize: 13),
+              ),
+            ],
+            if (score?.perfect ?? false) ...[const SizedBox(height: 12), const PerfectBadge()],
             if (streak > 0 && !game.answersShown) ...[
               const SizedBox(height: 12),
               Text(
@@ -984,6 +995,43 @@ class _Breakdown extends StatelessWidget {
               padding: const EdgeInsets.only(top: 6),
               child: Text('Current rank: #${score.rank}', style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The perfect champion's run: the four words first, then the cartoon and
+/// the answer, with no peek, shuffle, hint or reveal, inside the time limit.
+class PerfectBadge extends StatelessWidget {
+  const PerfectBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: p.accentSoft,
+        border: Border.all(color: p.accent, width: 2),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.emoji_events_rounded, color: p.accent, size: 32),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Perfect Champion!', style: Theme.of(context).textTheme.titleMedium),
+                Text(
+                  'Words first, no peeking, no shuffles, no hints, inside the time.',
+                  style: TextStyle(color: p.inkSoft, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

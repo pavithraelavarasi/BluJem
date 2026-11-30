@@ -76,6 +76,14 @@ class GameController extends ChangeNotifier {
   int? _expiresAt;
   int? elapsedAtCompletion;
   int hintsUsed = 0;
+
+  /// Words reshuffled, by their button or a shake: a perfect run has none.
+  int shuffles = 0;
+
+  /// The cartoon was looked at before the words were all solved, which
+  /// costs [peekSeconds] — and the perfect run.
+  bool cartoonPeeked = false;
+  static const peekSeconds = 30;
   Map<int, RowHints> rowHints = const {};
 
   /// Letters the Hint button placed, per row: each counts as one hint on
@@ -209,6 +217,8 @@ class GameController extends ChangeNotifier {
       pointsOrigin: _pointsOrigin,
       pointsSeconds: pointsSeconds,
       hintsUsed: hintsUsed,
+      shuffles: shuffles,
+      cartoonPeeked: cartoonPeeked,
       rowHints: rowHints,
       letterHints: letterHints,
       alreadyScored: alreadyScored,
@@ -226,6 +236,8 @@ class GameController extends ChangeNotifier {
     _pointsOrigin = d.pointsOrigin;
     pointsSeconds = d.pointsSeconds;
     hintsUsed = d.hintsUsed;
+    shuffles = d.shuffles;
+    cartoonPeeked = d.cartoonPeeked;
     rowHints = d.rowHints;
     letterHints = d.letterHints;
     alreadyScored = d.alreadyScored;
@@ -270,7 +282,8 @@ class GameController extends ChangeNotifier {
     started = paused = timedOut = completed = showResumedNotice = scoring = alreadyScored = false;
     remainingSeconds = p.timeLimitSeconds;
     _expiresAt = _pointsOrigin = elapsedAtCompletion = null;
-    pointsSeconds = hintsUsed = 0;
+    pointsSeconds = hintsUsed = shuffles = 0;
+    cartoonPeeked = false;
     rowHints = const {};
     letterHints = const {};
     lastHint = null;
@@ -465,7 +478,33 @@ class GameController extends ChangeNotifier {
   void shuffleRow(int rowId) {
     final before = board;
     _play(board.shuffle(rowId, _random));
-    if (!identical(before, board)) onSound?.call(GameSound.shuffle);
+    if (!identical(before, board)) {
+      if (started && !completed) shuffles++;
+      onSound?.call(GameSound.shuffle);
+    }
+  }
+
+  /// Whether looking at the cartoon now would cost [peekSeconds]: the run is
+  /// on, its words not all solved, and it has not been paid for already.
+  bool get peekCosts => started && !completed && !cartoonPeeked && !board.allWordsSolved;
+
+  /// The player chose to look at the cartoon before the words were done:
+  /// both clocks jump [peekSeconds] on (the countdown has that much less,
+  /// the points time that much more), once per run.
+  void peekCartoon() {
+    if (!peekCosts) return;
+    cartoonPeeked = true;
+    const cost = peekSeconds * 1000;
+    if (!timedOut) {
+      if (paused) {
+        remainingSeconds = max(0, remainingSeconds - peekSeconds);
+      } else if (_expiresAt != null) {
+        _expiresAt = _expiresAt! - cost;
+      }
+    }
+    if (_pointsOrigin != null) _pointsOrigin = _pointsOrigin! - cost;
+    tick();
+    notifyListeners();
   }
 
   /// The phone shaken: every unsolved word jumbled again; the timer, hints,
@@ -474,7 +513,10 @@ class GameController extends ChangeNotifier {
     final before = board;
     _play(board.rescramble(_random));
     final moved = !identical(before, board);
-    if (moved) onSound?.call(GameSound.shuffle);
+    if (moved) {
+      if (started && !completed) shuffles++;
+      onSound?.call(GameSound.shuffle);
+    }
     return moved;
   }
 
@@ -564,6 +606,9 @@ class GameController extends ChangeNotifier {
           ],
           board.finalRow.letters,
           finalRevealed: revealed,
+          cartoonPeek: cartoonPeeked,
+          shuffles: shuffles,
+          timedOut: timedOut,
         )
         .then((result) {
           if (puzzle.id != id) return;
@@ -689,6 +734,8 @@ class _Draft {
     required this.pointsOrigin,
     required this.pointsSeconds,
     required this.hintsUsed,
+    required this.shuffles,
+    required this.cartoonPeeked,
     required this.rowHints,
     required this.letterHints,
     required this.alreadyScored,
@@ -703,6 +750,8 @@ class _Draft {
   final int? pointsOrigin;
   final int pointsSeconds;
   final int hintsUsed;
+  final int shuffles;
+  final bool cartoonPeeked;
   final Map<int, RowHints> rowHints;
   final Map<int, int> letterHints;
   final bool alreadyScored;

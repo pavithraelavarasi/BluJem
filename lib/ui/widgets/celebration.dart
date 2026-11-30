@@ -139,7 +139,7 @@ class PagerHint extends StatelessWidget {
   const PagerHint({super.key, required this.label, required this.forward, required this.nudge, required this.onTap});
   final String label;
 
-  /// Points right (on to the words) rather than left (back to the cartoon).
+  /// Points right (on to the cartoon) rather than left (back to the words).
   final bool forward;
   final bool nudge;
   final VoidCallback onTap;
