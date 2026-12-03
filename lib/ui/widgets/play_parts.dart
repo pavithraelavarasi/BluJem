@@ -10,6 +10,8 @@ import '../../models/puzzle.dart';
 import '../../models/records.dart';
 import '../share_card.dart';
 import '../theme.dart';
+import 'celebration.dart';
+import 'juice.dart';
 import 'share_win_button.dart';
 import 'tile_row.dart';
 
@@ -743,15 +745,19 @@ class _StartBarState extends State<StartBar> with SingleTickerProviderStateMixin
               ),
             );
           },
-          child: FilledButton.icon(
-            onPressed: game.start,
-            icon: const Icon(Icons.play_arrow_rounded, size: 28),
-            label: Text(game.playedBefore ? 'Play Again (No Points)' : "Let's Play!"),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(60),
-              backgroundColor: const Color(0xFFFFC72C),
-              foregroundColor: const Color(0xFF1C1B19),
-              textStyle: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, letterSpacing: 0.3),
+          child: Chunky(
+            lip: const Color(0xFFB8860B),
+            depth: 6,
+            child: FilledButton.icon(
+              onPressed: game.start,
+              icon: const Icon(Icons.play_arrow_rounded, size: 28),
+              label: Text(game.playedBefore ? 'Play Again (No Points)' : "Let's Play!"),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(60),
+                backgroundColor: const Color(0xFFFFC72C),
+                foregroundColor: const Color(0xFF1C1B19),
+                textStyle: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, letterSpacing: 0.3),
+              ),
             ),
           ),
         ),
@@ -809,9 +815,15 @@ Future<void> showCompletionSheet(
 }) => showModalBottomSheet(
   context: context,
   isScrollControlled: true,
-  builder: (context) => ListenableBuilder(
-    listenable: game,
-    builder: (context, _) => _CompletionBody(game: game, streak: streak, onLeaderboard: onLeaderboard),
+  builder: (context) => Stack(
+    children: [
+      ListenableBuilder(
+        listenable: game,
+        builder: (context, _) => _CompletionBody(game: game, streak: streak, onLeaderboard: onLeaderboard),
+      ),
+      // A last shower of confetti over the results of a puzzle cracked.
+      if (!game.board.finalRow.revealed) const Positioned.fill(child: ConfettiBurst(cannons: false)),
+    ],
   ),
 );
 
@@ -833,11 +845,9 @@ class _CompletionBody extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0.6, end: 1),
-              duration: const Duration(milliseconds: 500),
-              curve: Curves.elasticOut,
-              builder: (_, s, child) => Transform.scale(scale: s, child: child),
+            const SizedBox(height: 8),
+            StarPop(
+              color: p.accent,
               child: Icon(
                 game.board.finalRow.revealed ? Icons.visibility_rounded : Icons.emoji_events_rounded,
                 size: 56,
@@ -845,14 +855,17 @@ class _CompletionBody extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Text(
-              game.board.finalRow.revealed ? 'Here it is' : 'Puzzle solved!',
-              textAlign: TextAlign.center,
-              style: t.headlineSmall,
+            TitleSlam(
+              child: Text(
+                game.board.finalRow.revealed ? 'Here it is' : 'Puzzle solved!',
+                textAlign: TextAlign.center,
+                style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
+              ),
             ),
             const SizedBox(height: 16),
             IgnorePointer(
               child: TileRow(
+                waveOnShow: !game.board.finalRow.revealed,
                 row: game.board.finalRow,
                 color: p.accent,
                 groups: puzzle.finalGroups,
@@ -882,11 +895,18 @@ class _CompletionBody extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 16),
-            Row(
-              children: [
-                _Stat(label: 'Time', value: game.timedOut ? 'N/A' : clock(game.elapsedAtCompletion ?? 0)),
-                _Stat(label: 'Points', value: score != null ? '+${score.totalPoints}' : (game.scoring ? '…' : '–')),
-              ],
+            PopIn(
+              delay: const Duration(milliseconds: 350),
+              child: Row(
+                children: [
+                  _Stat(label: 'Time', value: game.timedOut ? 'N/A' : clock(game.elapsedAtCompletion ?? 0)),
+                  _Stat(
+                    label: 'Points',
+                    value: score != null ? '+${score.totalPoints}' : (game.scoring ? '…' : '–'),
+                    count: score?.totalPoints,
+                  ),
+                ],
+              ),
             ),
             if (game.cartoonPeeked && !game.timedOut) ...[
               const SizedBox(height: 6),
@@ -896,7 +916,10 @@ class _CompletionBody extends StatelessWidget {
                 style: TextStyle(color: p.inkSoft, fontSize: 13),
               ),
             ],
-            if (score?.perfect ?? false) ...[const SizedBox(height: 12), const PerfectBadge()],
+            if (score?.perfect ?? false) ...[
+              const SizedBox(height: 12),
+              const PopIn(key: ValueKey('perfect'), child: PerfectBadge()),
+            ],
             if (streak > 0 && !game.answersShown) ...[
               const SizedBox(height: 12),
               Text(
@@ -907,7 +930,11 @@ class _CompletionBody extends StatelessWidget {
             ],
             const SizedBox(height: 12),
             if (score != null)
-              _Breakdown(score: score)
+              PopIn(
+                key: const ValueKey('breakdown'),
+                delay: const Duration(milliseconds: 150),
+                child: _Breakdown(score: score),
+              )
             else
               Text(
                 game.scoring
@@ -920,13 +947,16 @@ class _CompletionBody extends StatelessWidget {
               ),
             const SizedBox(height: 20),
             if (canShareWin(game)) ...[ShareWinButton(game: game), const SizedBox(height: 12)],
-            FilledButton.icon(
-              onPressed: () {
-                Navigator.pop(context);
-                onLeaderboard();
-              },
-              icon: const Icon(Icons.leaderboard_rounded),
-              label: const Text('View Leaderboard'),
+            Chunky(
+              lip: const Color(0xFFC99A00),
+              child: FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  onLeaderboard();
+                },
+                icon: const Icon(Icons.leaderboard_rounded),
+                label: const Text('View Leaderboard'),
+              ),
             ),
             const SizedBox(height: 8),
             OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
@@ -938,9 +968,12 @@ class _CompletionBody extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
+  const _Stat({required this.label, required this.value, this.count});
   final String label;
   final String value;
+
+  /// Counts up to this (shown as +n) rather than showing [value] at once.
+  final int? count;
 
   @override
   Widget build(BuildContext context) {
@@ -952,7 +985,10 @@ class _Stat extends StatelessWidget {
         decoration: BoxDecoration(color: p.sunken, borderRadius: BorderRadius.circular(14)),
         child: Column(
           children: [
-            Text(value, style: Theme.of(context).textTheme.titleLarge),
+            if (count != null && count! > 0)
+              CountUp(value: count!, prefix: '+', style: Theme.of(context).textTheme.titleLarge)
+            else
+              Text(value, style: Theme.of(context).textTheme.titleLarge),
             Text(label, style: TextStyle(color: p.inkSoft, fontSize: 13)),
           ],
         ),
@@ -1017,30 +1053,37 @@ class PerfectBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: p.accentSoft,
-        border: Border.all(color: p.accent, width: 2),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.emoji_events_rounded, color: p.accent, size: 32),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Perfect Champion!', style: Theme.of(context).textTheme.titleMedium),
-                Text(
-                  'Words first, no peeking, no shuffles, no hints, inside the time.',
-                  style: TextStyle(color: p.inkSoft, fontSize: 13),
-                ),
-              ],
+    return Shine(
+      radius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: p.accentSoft,
+          border: Border.all(color: p.accent, width: 2),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            StarPop(
+              color: p.accent,
+              size: 32,
+              child: Icon(Icons.emoji_events_rounded, color: p.accent, size: 32),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Perfect Champion!', style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    'Words first, no peeking, no shuffles, no hints, inside the time.',
+                    style: TextStyle(color: p.inkSoft, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -15,6 +15,7 @@ import '../feedback.dart';
 import '../share_card.dart';
 import '../theme.dart';
 import '../widgets/celebration.dart';
+import '../widgets/juice.dart';
 import '../widgets/play_parts.dart';
 import '../widgets/sheet_views.dart';
 import '../widgets/tile_row.dart';
@@ -54,6 +55,21 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   /// Confetti over the board, once, the moment the puzzle is solved.
   bool _celebrate = false;
 
+  /// Words solved so far, so each new one gets its word of praise.
+  int _solvedWords = 0;
+
+  /// The praise showing now: "Nice!", "Great!"… or "Cracked it!" at the end.
+  ({String text, Color color, bool big, int tick})? _praise;
+
+  void _cheer(String text, Color color, {bool big = false}) {
+    if (!mounted) return;
+    final tick = (_praise?.tick ?? 0) + 1;
+    setState(() => _praise = (text: text, color: color, big: big, tick: tick));
+    Future.delayed(Duration(milliseconds: big ? 1800 : 1350), () {
+      if (mounted && _praise?.tick == tick) setState(() => _praise = null);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -79,6 +95,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     });
     _congratulated = game.completed;
     _finalReady = _isFinalReady;
+    _solvedWords = game.started ? game.board.words.where((w) => w.solved).length : 0;
     _onGame();
   }
 
@@ -143,7 +160,17 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     } else {
       _shake.stop();
     }
-    if (!game.started) _congratulated = _celebrate = false;
+    if (!game.started) {
+      _congratulated = _celebrate = false;
+      _solvedWords = 0;
+    } else {
+      final solved = game.board.words.where((w) => w.solved).length;
+      if (solved > _solvedWords && !game.answersShown && !game.completed) {
+        final p = context.palette;
+        _cheer(praiseFor(solved), p.rowColor(solved - 1));
+      }
+      _solvedWords = solved;
+    }
     final ready = _isFinalReady;
     if (ready && !_finalReady) {
       // After the last word's own feedback, so the two do not run together;
@@ -158,8 +185,11 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     if (game.completed && !_congratulated) {
       _congratulated = true;
       if (mounted) setState(() => _celebrate = true);
-      // The solved row and the confetti get a moment before the results.
-      Future.delayed(const Duration(milliseconds: 1100), _showResults);
+      if (!game.answersShown && !game.board.finalRow.revealed) {
+        _cheer(game.score?.perfect ?? false ? 'Perfect!' : 'Cracked it!', context.palette.accent, big: true);
+      }
+      // The solved row, the banner and the confetti get a moment before the results.
+      Future.delayed(const Duration(milliseconds: 1600), _showResults);
     }
   }
 
@@ -338,6 +368,18 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                     children: [
                       _board(context),
                       if (_celebrate) const Positioned.fill(child: ConfettiBurst()),
+                      if (_praise case final praise?)
+                        Positioned.fill(
+                          child: Align(
+                            alignment: const Alignment(0, -0.3),
+                            child: PraiseBanner(
+                              key: ValueKey(praise.tick),
+                              text: praise.text,
+                              color: praise.color,
+                              big: praise.big,
+                            ),
+                          ),
+                        ),
                     ],
                   )
                 : _beforeStart(context),

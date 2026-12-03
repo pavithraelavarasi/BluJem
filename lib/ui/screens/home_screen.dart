@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../../data/avatar_store.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import '../widgets/juice.dart';
 
 /// Today at a glance: the newest puzzle out, every slot of today's (morning
 /// afternoon and night, or Sunday's Mega BluJem) with when a locked one opens, and
@@ -139,14 +140,20 @@ class HomeScreen extends StatelessWidget {
                     child: LayoutBuilder(
                       builder: (context, box) => Align(
                         alignment: Alignment.centerLeft,
-                        child: Image.asset(
-                          // Cropped to the logo itself, so it sits right beside the avatar.
-                          'assets/images/blujem_logo_tight.png',
-                          // Medium: about a third of the screen's width, so it keeps
-                          // the same proportion on every phone.
-                          width: (MediaQuery.sizeOf(context).width * 0.34).clamp(110.0, 170.0).clamp(0.0, box.maxWidth),
-                          fit: BoxFit.contain,
-                          semanticLabel: 'BluJem',
+                        child: Beckon(
+                          times: 1,
+                          hop: 10,
+                          child: Image.asset(
+                            // Cropped to the logo itself, so it sits right beside the avatar.
+                            'assets/images/blujem_logo_tight.png',
+                            // Medium: about a third of the screen's width, so it keeps
+                            // the same proportion on every phone.
+                            width: (MediaQuery.sizeOf(context).width * 0.34)
+                                .clamp(110.0, 170.0)
+                                .clamp(0.0, box.maxWidth),
+                            fit: BoxFit.contain,
+                            semanticLabel: 'BluJem',
+                          ),
                         ),
                       ),
                     ),
@@ -393,12 +400,20 @@ class _TodayCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(body, style: TextStyle(color: p.ink.withValues(alpha: 0.75), height: 1.35)),
           const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: onPlay,
-              icon: Icon(status == RunStatus.completed ? Icons.visibility_rounded : Icons.play_arrow_rounded),
-              label: Text(button),
+          Beckon(
+            // A puzzle waiting to be played hops for a tap; a finished one rests.
+            times: status == RunStatus.completed ? 0 : 3,
+            hop: 5,
+            child: Chunky(
+              lip: const Color(0xFFC99A00),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onPlay,
+                  icon: Icon(status == RunStatus.completed ? Icons.visibility_rounded : Icons.play_arrow_rounded),
+                  label: Text(button),
+                ),
+              ),
             ),
           ),
         ],

@@ -164,7 +164,11 @@ class TileRow extends StatefulWidget {
     this.hintTile,
     this.hintTick = 0,
     this.onFixed,
+    this.waveOnShow = false,
   });
+
+  /// Already solved when shown (the results): its squares pop in a wave as it appears.
+  final bool waveOnShow;
 
   final RowState row;
   final Color color;
@@ -239,10 +243,32 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
   late final AnimationController _hintGlow = AnimationController(vsync: this, duration: TileRow.hintMove);
   int? _hintPool;
 
+  /// The wave when the word comes right: each square in turn springs up,
+  /// twists a little and settles, in the row's new colour.
+  late final AnimationController _wave = AnimationController(vsync: this);
+  static const _waveStep = 55, _wavePop = 420;
+
+  void _startWave() {
+    if (WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) return;
+    _wave.duration = Duration(milliseconds: _wavePop + _waveStep * max(0, widget.row.length - 1));
+    _wave.forward(from: 0);
+  }
+
+  /// How far square [i] is through its pop, 0 to 1.
+  double _waveAt(int i) {
+    final total = _wave.duration?.inMilliseconds ?? 1;
+    return ((_wave.value * total - i * _waveStep) / _wavePop).clamp(0.0, 1.0);
+  }
+
   @override
   void initState() {
     super.initState();
     _syncBlink();
+    if (widget.waveOnShow && widget.row.solved) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Future.delayed(const Duration(milliseconds: 250), () => mounted ? _startWave() : null);
+      });
+    }
   }
 
   @override
@@ -257,6 +283,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
         });
       }
     }
+    if (widget.row.solved && !old.row.solved) _startWave();
     if (widget.hintTick != old.hintTick && widget.hintTile != null) {
       _hintPool = widget.hintTile;
       _hintGlow.forward(from: 0).whenComplete(() {
@@ -268,6 +295,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _wave.dispose();
     _hintGlow.dispose();
     _blink.dispose();
     _jiggle.dispose();
@@ -344,17 +372,21 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
               top: pos.dy,
               width: layout.size,
               height: layout.size,
-              child: _Tile(
-                letter: letter,
-                size: layout.size,
-                color: widget.color,
-                circled: square < widget.row.circles.length && widget.row.circles[square],
-                blink: _blinking && _dragFrom == null && square == widget.formed ? _blink : null,
-                solved: widget.row.solved,
-                lifted: dragging || hinted,
-                glow: hinted,
-                fixed: widget.row.fixed.contains(square) && !widget.row.solved,
-                pressed: _pressed == square && _dragFrom == null,
+              child: _WavePop(
+                wave: _wave,
+                at: () => _waveAt(square),
+                child: _Tile(
+                  letter: letter,
+                  size: layout.size,
+                  color: widget.color,
+                  circled: square < widget.row.circles.length && widget.row.circles[square],
+                  blink: _blinking && _dragFrom == null && square == widget.formed ? _blink : null,
+                  solved: widget.row.solved,
+                  lifted: dragging || hinted,
+                  glow: hinted,
+                  fixed: widget.row.fixed.contains(square) && !widget.row.solved,
+                  pressed: _pressed == square && _dragFrom == null,
+                ),
               ),
             ),
           );
@@ -520,6 +552,51 @@ class _TilePan extends PanGestureRecognizer {
 }
 
 bool _always(Offset _) => true;
+
+/// One square's part of the solved wave: up past full size with a twist and
+/// a flash of light, then back.
+class _WavePop extends StatelessWidget {
+  const _WavePop({required this.wave, required this.at, required this.child});
+  final Animation<double> wave;
+  final double Function() at;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: wave,
+    builder: (_, child) {
+      final t = at();
+      if (t == 0 || t == 1) return child!;
+      final lift = sin(pi * Curves.easeOut.transform(t));
+      return Transform.translate(
+        offset: Offset(0, -6 * lift),
+        child: Transform.rotate(
+          angle: sin(2 * pi * t) * 0.14 * (1 - t),
+          child: Transform.scale(
+            scale: 1 + 0.26 * lift,
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                child!,
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.55 * (1 - t)),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+    child: child,
+  );
+}
 
 class _Tile extends StatelessWidget {
   const _Tile({

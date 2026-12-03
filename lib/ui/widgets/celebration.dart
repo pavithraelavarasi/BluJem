@@ -7,19 +7,29 @@ import '../theme.dart';
 /// Whether the player asked for less motion.
 bool reduceMotion(BuildContext context) => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-/// One short fall of paper confetti in the sheet's row colours, for a solved
-/// puzzle. Plays once and never takes a touch.
+/// Paper confetti in the sheet's row colours, for a solved puzzle: two
+/// cannons fire it up from the bottom corners, and a shower falls from the
+/// top. Rects, dots, ribbons and sparkles that flip as they fall. Plays once
+/// and never takes a touch.
 class ConfettiBurst extends StatefulWidget {
-  const ConfettiBurst({super.key});
+  const ConfettiBurst({super.key, this.cannons = true});
+
+  /// Fire from the bottom corners too, not only fall from the top.
+  final bool cannons;
 
   @override
   State<ConfettiBurst> createState() => _ConfettiBurstState();
 }
 
 class _ConfettiBurstState extends State<ConfettiBurst> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))
+  static const _seconds = 2.8;
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800))
     ..forward();
-  final _pieces = List.generate(70, (i) => _Piece(Random(i * 7919)));
+  late final _pieces = [
+    for (var i = 0; i < 60; i++) _Piece.rain(Random(i * 7919)),
+    if (widget.cannons)
+      for (var i = 0; i < 90; i++) _Piece.cannon(Random(i * 104729 + 3), left: i.isEven),
+  ];
 
   @override
   void dispose() {
@@ -31,60 +41,124 @@ class _ConfettiBurstState extends State<ConfettiBurst> with SingleTickerProvider
   Widget build(BuildContext context) {
     if (reduceMotion(context)) return const SizedBox.shrink();
     final p = context.palette;
-    final colors = [...p.rows, p.accent, p.success];
+    final colors = [...p.rows, p.accent, p.success, Colors.white];
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _c,
-        builder: (_, _) => CustomPaint(size: Size.infinite, painter: _ConfettiPainter(_pieces, _c.value, colors)),
+        builder: (_, _) =>
+            CustomPaint(size: Size.infinite, painter: _ConfettiPainter(_pieces, _c.value * _seconds, colors)),
       ),
     );
   }
 }
 
+enum _Shape { rect, dot, ribbon, sparkle }
+
 class _Piece {
-  _Piece(Random r)
-    : x = r.nextDouble(),
-      drift = (r.nextDouble() - 0.5) * 0.3,
-      speed = 0.7 + r.nextDouble() * 0.6,
-      delay = r.nextDouble() * 0.25,
-      spin = (r.nextDouble() - 0.5) * 12,
+  /// Falls from just above the top.
+  _Piece.rain(Random r)
+    : x0 = r.nextDouble(),
+      y0 = -0.05,
+      vx = (r.nextDouble() - 0.5) * 0.15,
+      vy = 0.15 + r.nextDouble() * 0.2,
+      delay = r.nextDouble() * 0.6,
+      spin = (r.nextDouble() - 0.5) * 10,
+      flip = 4 + r.nextDouble() * 8,
       size = 6 + r.nextDouble() * 6,
-      color = r.nextInt(6);
-  final double x, drift, speed, delay, spin, size;
+      color = r.nextInt(9),
+      shape = _Shape.values[r.nextInt(4)];
+
+  /// Shot up and inward from a bottom corner.
+  _Piece.cannon(Random r, {required bool left})
+    : x0 = left ? -0.02 : 1.02,
+      y0 = 1.02,
+      vx = (left ? 1 : -1) * (0.12 + r.nextDouble() * 0.5),
+      vy = -(1.35 + r.nextDouble() * 0.75),
+      delay = r.nextDouble() * 0.18,
+      spin = (r.nextDouble() - 0.5) * 14,
+      flip = 5 + r.nextDouble() * 9,
+      size = 6 + r.nextDouble() * 7,
+      color = r.nextInt(9),
+      shape = _Shape.values[r.nextInt(4)];
+
+  /// Start (as a share of the width and height), speed (shares per second).
+  final double x0, y0, vx, vy, delay, spin, flip, size;
   final int color;
+  final _Shape shape;
 }
 
 class _ConfettiPainter extends CustomPainter {
-  _ConfettiPainter(this.pieces, this.t, this.colors);
+  _ConfettiPainter(this.pieces, this.seconds, this.colors);
   final List<_Piece> pieces;
-  final double t;
+  final double seconds;
   final List<Color> colors;
+
+  static const _gravity = 1.9;
+
+  /// The fastest a piece falls, as a share of the height per second.
+  static const _drift = 0.42;
 
   @override
   void paint(Canvas canvas, Size size) {
     for (final piece in pieces) {
-      final local = ((t - piece.delay) / (1 - piece.delay)).clamp(0.0, 1.0);
-      if (local <= 0) continue;
-      final fade = local > 0.75 ? (1 - local) / 0.25 : 1.0;
-      final x = (piece.x + piece.drift * local) * size.width;
-      final y = -20 + local * local * piece.speed * size.height;
+      final t = seconds - piece.delay;
+      if (t <= 0) continue;
+      // Air slows the sideways throw; gravity, capped at a paper's drift.
+      final drag = 1 - exp(-2.2 * t);
+      final x = (piece.x0 + piece.vx * drag / 2.2 + 0.02 * sin(t * piece.flip)) * size.width;
+      // Up under gravity, then down no faster than paper drifts.
+      final tc = max(0.0, (_drift - piece.vy) / _gravity);
+      final fall = t < tc
+          ? piece.vy * t + 0.5 * _gravity * t * t
+          : piece.vy * tc + 0.5 * _gravity * tc * tc + _drift * (t - tc);
+      final y = (piece.y0 + fall) * size.height;
+      if (y > size.height + 30 && t > tc) continue;
+      final left = 2.8 - seconds;
+      final fade = left < 0.5 ? (left / 0.5).clamp(0.0, 1.0) : 1.0;
       final paint = Paint()..color = colors[piece.color % colors.length].withValues(alpha: fade);
       canvas.save();
       canvas.translate(x, y);
-      canvas.rotate(piece.spin * local);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset.zero, width: piece.size, height: piece.size * 0.55),
-          const Radius.circular(1.5),
-        ),
-        paint,
-      );
+      canvas.rotate(piece.spin * t);
+      // A paper flipping over: it narrows and widens as it turns.
+      final turn = cos(t * piece.flip).abs() * 0.8 + 0.2;
+      switch (piece.shape) {
+        case _Shape.rect:
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(center: Offset.zero, width: piece.size * turn, height: piece.size * 0.6),
+              const Radius.circular(1.5),
+            ),
+            paint,
+          );
+        case _Shape.dot:
+          canvas.drawCircle(Offset.zero, piece.size * 0.38, paint);
+        case _Shape.ribbon:
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(center: Offset.zero, width: piece.size * 0.32, height: piece.size * 1.6 * turn),
+              const Radius.circular(2),
+            ),
+            paint,
+          );
+        case _Shape.sparkle:
+          final r = piece.size * 0.6;
+          canvas.drawPath(
+            Path()
+              ..moveTo(0, -r)
+              ..quadraticBezierTo(0, 0, r, 0)
+              ..quadraticBezierTo(0, 0, 0, r)
+              ..quadraticBezierTo(0, 0, -r, 0)
+              ..quadraticBezierTo(0, 0, 0, -r)
+              ..close(),
+            paint,
+          );
+      }
       canvas.restore();
     }
   }
 
   @override
-  bool shouldRepaint(_ConfettiPainter old) => old.t != t;
+  bool shouldRepaint(_ConfettiPainter old) => old.seconds != seconds;
 }
 
 /// The words solved so far as small dots: ● ● ○ ○.
