@@ -29,7 +29,7 @@ class AdminScreen extends StatefulWidget {
   State<AdminScreen> createState() => _AdminScreenState();
 }
 
-class _AdminScreenState extends State<AdminScreen> {
+class _AdminScreenState extends State<AdminScreen> with WidgetsBindingObserver {
   List<DailyPuzzle>? _days;
   bool _loading = false;
   String? _progress;
@@ -45,11 +45,29 @@ class _AdminScreenState extends State<AdminScreen> {
     if (!Slot.forDate(isoDate(day)).contains(_slot)) _slot = Slot.forDate(isoDate(day)).first;
   }
 
+  /// Checks the list again now and then, so changes made on the web page
+  /// (or by another admin) show here without a pull to refresh.
+  Timer? _sync;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
     unawaited(WordIndex.load());
+    _sync = Timer.periodic(const Duration(seconds: 30), (_) => _quietLoad());
+  }
+
+  @override
+  void dispose() {
+    _sync?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _quietLoad();
   }
 
   Future<void> _load() async {
@@ -62,6 +80,18 @@ class _AdminScreenState extends State<AdminScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// [_load] without the spinner or an error: only while this screen is in
+  /// view and the app is in front, and never over a load already running.
+  Future<void> _quietLoad() async {
+    if (!mounted || _loading) return;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true) || !TickerMode.valuesOf(context).enabled) return;
+    try {
+      final days = await _service.list();
+      if (mounted && !_loading) setState(() => _days = days);
+    } catch (_) {}
   }
 
   Future<void> _pickDate() async {

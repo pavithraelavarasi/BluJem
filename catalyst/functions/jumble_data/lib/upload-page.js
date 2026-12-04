@@ -804,9 +804,9 @@ function uploadPage() {
 		return m ? Number(m[3]) + ' ' + MONTHS[Number(m[2]) - 1] + ' ' + m[1] : '—';
 	}
 
-	async function loadPlayers() {
+	async function loadPlayers(quiet) {
 		const body = $('playerList');
-		$('playersMsg').textContent = '';
+		if (!quiet) $('playersMsg').textContent = '';
 		try {
 			const { players } = await call(DATA + 'admin/players');
 			body.replaceChildren(...players.map((p, i) => {
@@ -822,14 +822,19 @@ function uploadPage() {
 			$('playerCount').textContent = '— ' + players.length + (players.length === 1 ? ' player' : ' players');
 			if (!players.length) show($('playersMsg'), 'No players yet.', true);
 		} catch (e) {
-			show($('playersMsg'), e.message, false);
+			if (!quiet) show($('playersMsg'), e.message, false);
 		}
 	}
-	$('playersRefresh').onclick = loadPlayers;
+	$('playersRefresh').onclick = () => loadPlayers();
 
-	async function loadList() {
+	// The list as last drawn, so a background check redraws only on a change.
+	let listSeen = '';
+	async function loadList(quiet) {
 		try {
 			const reply = await call(DATA + 'puzzles/list', { client: 2, all: true });
+			const seen = JSON.stringify(reply.puzzles || []) + '|' + $('date').value;
+			if (quiet && seen === listSeen) return;
+			listSeen = seen;
 			const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 			const all = reply.puzzles || [];
 			uploaded = {};
@@ -855,20 +860,36 @@ function uploadPage() {
 			document.querySelectorAll('[data-thumbs]').forEach((box) => thumbs(listed[box.dataset.thumbs], box));
 			document.querySelectorAll('[data-check]').forEach((b) => { b.onclick = () => openDraft(drafts[b.dataset.check]); });
 			document.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => startEdit(listed[b.dataset.edit]); });
-		} catch (e) { $('list').innerHTML = '<tr><td colspan="6" class="bad">' + esc(e.message) + '</td></tr>'; }
+		} catch (e) { if (!quiet) $('list').innerHTML = '<tr><td colspan="6" class="bad">' + esc(e.message) + '</td></tr>'; }
 	}
+
+	// Kept up to date without a refresh: changes made in the app, or in
+	// another tab, show here when this tab comes back into view and every
+	// 20 seconds while it is in view.
+	function syncNow() {
+		if (!signedInNow || document.hidden) return;
+		const view = location.hash.slice(1);
+		if (view === 'upload') loadList(true);
+		else if (view === 'leaderboard') loadPlayers(true);
+	}
+	document.addEventListener('visibilitychange', syncNow);
+	window.addEventListener('focus', syncNow);
+	setInterval(syncNow, 20000);
 
 	// The cartoon and the wordless cartoon of an uploaded puzzle, small, each
 	// opening full size when tapped. Loaded one row at a time, after the list.
 	const pictures = {};
-	async function pictureUrl(key) {
+	// Kept by key and version: a replaced picture under the same key (the
+	// wordless cartoon, an edited cartoon) is fetched again.
+	async function pictureUrl(key, version) {
 		if (!key) return '';
-		if (key in pictures) return pictures[key];
+		const id = key + '@' + (version || '');
+		if (id in pictures) return pictures[id];
 		try {
 			const res = await fetch(DATA + 'puzzles/sheet', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jumble-Token': token }, body: JSON.stringify({ key }) });
-			pictures[key] = res.ok ? URL.createObjectURL(await res.blob()) : '';
+			pictures[id] = res.ok ? URL.createObjectURL(await res.blob()) : '';
 		} catch (e) { return ''; }
-		return pictures[key];
+		return pictures[id];
 	}
 	async function thumbs(p, box) {
 		if (!p) return;
@@ -876,7 +897,7 @@ function uploadPage() {
 		const keys = [['Cartoon', sheet], ['Wordless', sheet ? sheet.replace(/[.][^./]+$/, '') + '-wordless.png' : '']];
 		const imgs = [];
 		for (const [name, key] of keys) {
-			const url = await pictureUrl(key);
+			const url = await pictureUrl(key, p.sheetVersion);
 			if (!url) continue;
 			const img = document.createElement('img');
 			img.src = url; img.alt = name; img.title = name + ' — tap to enlarge';
