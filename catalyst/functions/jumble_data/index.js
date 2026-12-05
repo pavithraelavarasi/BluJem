@@ -12,6 +12,8 @@ const { keyMatches, cartoonSource, wordlessSource, prepareDraft, draftPlace } = 
 const { wordlessKey, isWordlessKey, cartoonKeysFor } = require('./lib/wordless');
 const { announceOnPublish, dueAtTimer, announce } = require('./lib/notify');
 const { cleanAbout, cleanAvatar, aboutProblem, aboutKey } = require('./lib/profile');
+const oldIds = require('./lib/old-ids');
+const { adoptOldId } = oldIds;
 
 /**
  * Puzzle and completion data for Daily Jumble.
@@ -1151,7 +1153,9 @@ async function scoreBoard(app, caller, body, res) {
  */
 async function adminPlayers(app, caller, res) {
 	if (caller.role !== 'admin') return sendJson(res, 403, { error: 'Only an admin can see the player list.' });
-	const users = await allRows(app, USERS, `SELECT ROWID, Username, Name, CREATEDTIME FROM ${USERS}`);
+	// Players copied in the move keep their first sign-up day in JoinedAt.
+	const joined = oldIds.enabled() ? ', JoinedAt' : '';
+	const users = await allRows(app, USERS, `SELECT ROWID, Username, Name, CREATEDTIME${joined} FROM ${USERS}`);
 	const totals = await allRows(app, USER_SCORES, `SELECT UserId, TotalPoints, PuzzlesCompleted FROM ${USER_SCORES}`);
 	return sendJson(res, 200, { players: playerRows(users, totals) });
 }
@@ -1163,7 +1167,7 @@ function playerRows(users, totals) {
 		const t = byUser.get(String(u.ROWID)) || {};
 		return {
 			name: String(u.Username || '').trim() || String(u.Name || '').trim() || 'Player',
-			since: String(u.CREATEDTIME || '').slice(0, 10),
+			since: u.JoinedAt ? indiaDate(Number(u.JoinedAt)) : String(u.CREATEDTIME || '').slice(0, 10),
 			games: Number(t.PuzzlesCompleted || 0),
 			points: Number(t.TotalPoints || 0)
 		};
@@ -1191,14 +1195,16 @@ module.exports = async (req, res) => {
 			return sendJson(res, 405, { error: 'Use POST.' });
 		}
 
-		const caller = readToken(req);
-		if (!caller) {
+		const signed = readToken(req);
+		if (!signed) {
 			return sendJson(res, 401, { error: 'Sign in again.' });
 		}
 
 		const route = path.replace(/\/+$/, '').split('/').slice(-2).join('/');
 		const body = await readBody(req);
 		const app = catalyst.initialize(req, { scope: 'admin' });
+		// A token signed before the move to the Jambav org: its player's id here.
+		const caller = await adoptOldId(app, signed, USERS);
 
 		switch (route) {
 			case 'puzzles/list': return await listPuzzles(app, caller, body, res);

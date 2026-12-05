@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const Anthropic = require('@anthropic-ai/sdk');
+const { adoptOldId } = require('./lib/old-ids');
 
 /**
  * The AI half of Daily Jumble.
@@ -643,13 +644,15 @@ module.exports = async (req, res) => {
 
 		// Signed-in players only: an open endpoint would be someone else's
 		// model bill.
-		const caller = readToken(req);
-		if (!caller) return sendJson(res, 401, { error: 'Sign in again.' });
+		const signed = readToken(req);
+		if (!signed) return sendJson(res, 401, { error: 'Sign in again.' });
 
 		const path = new URL(req.url, `https://${req.headers.host || 'localhost'}`).pathname;
 		const route = path.replace(/\/+$/, '').split('/').slice(-2).join('/');
 		const body = await readBody(req);
 		const app = catalyst.initialize(req, { scope: 'admin' });
+		// A token signed before the move to the Jambav org: its player's id here.
+		const caller = await adoptOldId(app, signed);
 
 		switch (route) {
 			case 'ocr/read': return await ziaReadSheet(app, body, res);

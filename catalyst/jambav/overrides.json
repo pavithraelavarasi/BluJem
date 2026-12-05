@@ -1,0 +1,42 @@
+{
+  "_about": "Settings that differ in the Jambav org project (docs/MOVE_TO_JAMBAV.md). Merged over each function's catalyst-config.json by tools/deploy_jambav.sh. No secrets here: those stay in the gitignored catalyst-config.json files and are reused as they are.",
+  "project": {
+    "org": "60058535742",
+    "id": "24770000003716271",
+    "name": "BluJem",
+    "domainId": "50048489444",
+    "domain": "blujem-60058535742.development",
+    "envId": "24770000003716288"
+  },
+  "functions": {
+    "jumble_auth": {
+      "OLD_ID_LOOKUP": "true"
+    },
+    "jumble_data": {
+      "OLD_ID_LOOKUP": "true",
+      "PUZZLES_BUCKET": "blujem-jambav"
+    },
+    "jumble_ai": {
+      "OLD_ID_LOOKUP": "true",
+      "LAYOUT_CACHE_SEGMENT_ID": "24770000003716289",
+      "LAYOUT_JOB_POOL": "LayoutPool"
+    },
+    "jumble_layout": {
+      "LAYOUT_CACHE_SEGMENT_ID": "24770000003716289"
+    },
+    "blujem_daily": {
+      "DAILY_BUCKET": "blujem-jambav",
+      "RELEASE_BUCKET": "blujem-jambav",
+      "BLUJEM_DAILY_BUCKET": "blujem-jambav-sources",
+      "DAILY_CACHE_SEGMENT_ID": "24770000003716289",
+      "DAILY_JOB_POOL": "LayoutPool"
+    },
+    "blujem_daily_job": {
+      "DAILY_BUCKET": "blujem-jambav",
+      "RELEASE_BUCKET": "blujem-jambav",
+      "BLUJEM_DAILY_BUCKET": "blujem-jambav-sources",
+      "DAILY_CACHE_SEGMENT_ID": "24770000003716289",
+      "DAILY_JOB_POOL": "LayoutPool"
+    }
+  }
+}

@@ -1,6 +1,7 @@
 'use strict';
 
 const catalyst = require('zcatalyst-sdk-node');
+const { ID_VERSION, adoptOldId } = require('./lib/old-ids');
 const crypto = require('crypto');
 
 /**
@@ -87,6 +88,7 @@ function issueToken(user) {
 		username: user.Username || '',
 		role: user.Role || 'player',
 		project: TOKEN_PROJECT,
+		idv: ID_VERSION,
 		exp: Date.now() + TOKEN_TTL_MS
 	}));
 	const signature = b64url(crypto.createHmac('sha256', secret).update(payload).digest());
@@ -488,7 +490,7 @@ async function resetPassword(app, body, res) {
  * to pick one up, without the player having to sign in again.
  */
 async function me(req, app, res) {
-	const caller = readToken(req);
+	const caller = await adoptOldId(app, readToken(req), TABLE);
 	if (!caller) return sendJson(res, 401, { error: 'Sign in again.' });
 
 	const rows = await app.zcql().executeZCQLQuery(
@@ -509,7 +511,7 @@ async function me(req, app, res) {
  * it. Who is asking comes from their token, never the body.
  */
 async function changeUsername(req, app, body, res) {
-	const caller = readToken(req);
+	const caller = await adoptOldId(app, readToken(req), TABLE);
 	if (!caller) return sendJson(res, 401, { error: 'Sign in again.' });
 
 	const username = String(body.username || '').trim();
