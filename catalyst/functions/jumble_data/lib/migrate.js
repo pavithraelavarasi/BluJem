@@ -44,7 +44,8 @@ function keyOk(req) {
 /** The buckets the source lets the target read: "blujem,blujem-sources". */
 const sourceBuckets = () => String(process.env.MIGRATE_SOURCE_BUCKETS || '').split(',').map((s) => s.trim()).filter(Boolean);
 
-const isTarget = () => Boolean(String(process.env.MIGRATE_FROM || '').trim());
+/** The copy runs only while MIGRATE_FROM is the old project's address ("off" ends it). */
+const isTarget = () => /^https?:\/\//.test(String(process.env.MIGRATE_FROM || '').trim());
 
 /** "blujem:blujem-jambav,blujem-sources:blujem-jambav-sources" as a map. */
 function bucketMap() {

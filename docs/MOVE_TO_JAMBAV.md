@@ -128,7 +128,23 @@ Choose a time with no puzzle release close by and no admin uploading, for exampl
   - 5 profile files were renamed to the new player IDs.
 - Checked with a read-only test pass (no real account): the same 64 puzzles, the same cartoon bytes and the same leaderboard top 5 on both servers.
 
-**Still to do before Phase 2:**
+
+**Phase 2, done on 5 Dec 2026 at 22:21 IST:**
+- Final copy done (22:16–22:20). Nothing had changed since the first copy.
+- The old project's `jumble_auth`, `jumble_data`, `jumble_ai` and `blujem_daily` now forward every request to the new project (`lib/forward.js`, with `FORWARD_TO` set only in the old project's gitignored configs).
+  - **Google/Zoho sign-in** is still checked by the old project. It then asks the new project for that player's session over the `FORWARD_KEY` link (`zoho-trusted`).
+  - **Proof:** the new project's access logs show requests to the old address arriving from the old server.
+- A catch-up copy after the switch found nothing new.
+- The copy is now **off** (`MIGRATE_FROM=off`). The old project gets no new data, so copying again would overwrite newer data. **Never run it again.**
+- **Notifications:** the old cron keeps calling the old address, which forwards to the new one, so notifications now come from the new data. No new cron is needed until the old project is retired.
+- **Catalyst behaviour:** a deploy keeps settings that are simply left out, so to turn a setting off, set it to "off".
+
+**Next, Phase 3:**
+- Finish the console steps: public sign-up with Google and Zoho login, and the mobile settings files.
+- Point the app at `blujem-60058535742`.
+- Release 1.40.0. `tools/publish_update.sh` must upload to the new project.
+
+**Left over from Phase 1:**
 - **Console (the admin):** in the new project's Authentication, turn on public sign-up and add Google and Zoho social login, as in the old project. Then register the Android and iPhone apps to get the new mobile settings files.
 - **Notifications cron:** create it paused, pointing at the new address. The URL carries the cron key, so it is set up in the console, not typed in chat.
 - **Final copy at the switch:** run the same copy again. It updates rows that already exist instead of adding them twice.
