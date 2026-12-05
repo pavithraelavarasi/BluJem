@@ -17,7 +17,8 @@
       "OLD_ID_LOOKUP": "true",
       "PUZZLES_BUCKET": "blujem-jambav",
       "FORWARD_TO": "off",
-      "MIGRATE_FROM": "off"
+      "MIGRATE_FROM": "off",
+      "MIGRATE_BUCKETS": "blujem:blujem-jambav,blujem-sources:blujem-jambav-sources"
     },
     "jumble_ai": {
       "OLD_ID_LOOKUP": "true",

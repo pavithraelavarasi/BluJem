@@ -206,6 +206,20 @@ async function pullObjects(app, body, sendJson, res) {
 	const from = String(body.bucket || '');
 	const to = map[from];
 	if (!to) return sendJson(res, 400, { error: 'Unknown bucket.' });
+	// Named files only (at most 2): how the latest Android install is copied
+	// across, the one thing the page-by-page copy leaves behind.
+	if (Array.isArray(body.only) && body.only.length) {
+		const copied = [];
+		for (const key of body.only.slice(0, 2).map(String)) {
+			if (!/^releases\/android\/BluJem-[0-9.]+\.apk$/.test(key)) continue;
+			const bytes = await fromSource('migrate/object', { bucket: from, key });
+			await app.stratus().bucket(to).putObject(key, Readable.from([bytes]), {
+				overwrite: true, contentType: 'application/vnd.android.package-archive'
+			});
+			copied.push({ key, bytes: bytes.length });
+		}
+		return sendJson(res, 200, { bucket: to, copied });
+	}
 	const max = Math.min(OBJECT_PAGE, Math.max(1, Number(body.max) || OBJECT_PAGE));
 	const page = await fromSource('migrate/objects', { bucket: from, token: body.token || null, max });
 	const profileIds = page.objects
