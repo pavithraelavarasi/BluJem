@@ -104,6 +104,35 @@ Choose a time with no puzzle release close by and no admin uploading, for exampl
 | Something is wrong after the switch | Turn off forwarding on the old server. It still has all the data up to the final copy, so the apps work again at once while we fix the new one. |
 | The Jambav org has different free-tier limits | Check its plan before Phase 2. |
 
+## Progress
+
+**Phase 1, done on 5 Dec 2026:**
+- Tables created, with the same columns. Users also has `OldId` and `JoinedAt`.
+- Buckets created: `blujem-jambav` and `blujem-jambav-sources`. The name `blujem` is taken.
+- Job pools `NotifyPool` and `LayoutPool` created.
+- Hosted sign-in turned on.
+- All six functions deployed with `tools/deploy_jambav.sh`. The new-project settings are in `catalyst/jambav/overrides.json`.
+- Old-ID translation added (`lib/old-ids.js`). It is on only in the new project.
+- First copy done, server to server (`jumble_data/lib/migrate.js`, locked by `MIGRATE_KEY`):
+
+  | Table | Rows |
+  |---|---|
+  | Users | 91 |
+  | Puzzles | 75 |
+  | PuzzleCompletions | 447 |
+  | PuzzleScores | 591 |
+  | UserScores | 38 |
+
+  - Every count matches the old project, and no score is left without its player.
+  - 243 files (804 MB) copied. The 12 old Android `.apk` files were left behind on purpose.
+  - 5 profile files were renamed to the new player IDs.
+- Checked with a read-only test pass (no real account): the same 64 puzzles, the same cartoon bytes and the same leaderboard top 5 on both servers.
+
+**Still to do before Phase 2:**
+- **Console (the admin):** in the new project's Authentication, turn on public sign-up and add Google and Zoho social login, as in the old project. Then register the Android and iPhone apps to get the new mobile settings files.
+- **Notifications cron:** create it paused, pointing at the new address. The URL carries the cron key, so it is set up in the console, not typed in chat.
+- **Final copy at the switch:** run the same copy again. It updates rows that already exist instead of adding them twice.
+
 ## Not affected
 
 - Share links and QR codes point to the stores and TestFlight, not to the server.

@@ -14,7 +14,9 @@
     },
     "jumble_data": {
       "OLD_ID_LOOKUP": "true",
-      "PUZZLES_BUCKET": "blujem-jambav"
+      "PUZZLES_BUCKET": "blujem-jambav",
+      "MIGRATE_FROM": "https://blujem-60093843442.development.catalystserverless.in/server/jumble_data/execute",
+      "MIGRATE_BUCKETS": "blujem:blujem-jambav,blujem-sources:blujem-jambav-sources"
     },
     "jumble_ai": {
       "OLD_ID_LOOKUP": "true",

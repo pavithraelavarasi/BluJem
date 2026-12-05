@@ -13,6 +13,7 @@ const { wordlessKey, isWordlessKey, cartoonKeysFor } = require('./lib/wordless')
 const { announceOnPublish, dueAtTimer, announce } = require('./lib/notify');
 const { cleanAbout, cleanAvatar, aboutProblem, aboutKey } = require('./lib/profile');
 const oldIds = require('./lib/old-ids');
+const { migrate } = require('./lib/migrate');
 const { adoptOldId } = oldIds;
 
 /**
@@ -1191,6 +1192,11 @@ module.exports = async (req, res) => {
 		if (/\/cron\/notify\/?$/.test(path)) return await timerNotify(req, res);
 		// The BluJem Custom GPT: its own key, drafts only.
 		if (req.method === 'POST' && /\/gpt\/puzzle\/?$/.test(path)) return await gptUpload(req, res);
+		// The copy to the Jambav org project (lib/migrate.js): its own key.
+		if (req.method === 'POST' && /\/migrate\/[a-z-]+\/?$/.test(path)) {
+			const route = path.replace(/\/+$/, '').split('/').slice(-2).join('/');
+			return await migrate(catalyst.initialize(req, { scope: 'admin' }), req, route, await readBody(req), sendJson, res);
+		}
 		if (req.method !== 'POST') {
 			return sendJson(res, 405, { error: 'Use POST.' });
 		}
