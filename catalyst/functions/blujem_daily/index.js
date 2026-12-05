@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const forwarding = require('./lib/forward');
 const { ZiaDailyPuzzleClient } = require('./lib/zia-daily-puzzle-client');
 const { checkInput, failure, failureFrom } = require('./lib/process-daily');
 const daily = require('./lib/daily-requests');
@@ -252,6 +253,9 @@ function createHandler(deps = realDeps) {
 				res.writeHead(204);
 				return res.end();
 			}
+
+			// After the move to the Jambav org: everything goes to the new project.
+			if (await forwarding.forward(req, res, 'blujem_daily')) return;
 
 			const path = new URL(req.url, `https://${req.headers.host || 'localhost'}`).pathname;
 			const route = path.replace(/\/+$/, '').split('/').pop();

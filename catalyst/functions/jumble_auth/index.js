@@ -2,6 +2,7 @@
 
 const catalyst = require('zcatalyst-sdk-node');
 const { ID_VERSION, adoptOldId } = require('./lib/old-ids');
+const forwarding = require('./lib/forward');
 const crypto = require('crypto');
 
 /**
@@ -258,7 +259,11 @@ async function login(app, body, res) {
 async function zohoSession(req, admin, res) {
 	const caller = catalyst.initialize(req);
 	const zoho = await caller.userManagement().getCurrentUser().catch(() => null);
+	return sessionForZoho(admin, zoho, res);
+}
 
+/** The BluJem session for [zoho], a Catalyst user this project has vouched for. */
+async function sessionForZoho(admin, zoho, res) {
 	const email = String(zoho?.email_id || '').trim().toLowerCase();
 	if (!email) {
 		return sendJson(res, 401, { error: 'Sign in with Zoho, then try again.' });
@@ -289,6 +294,39 @@ async function zohoSession(req, admin, res) {
 	const row = await ensureUsername(admin, Array.isArray(created) ? created[0] : created);
 
 	return sendJson(res, 201, { user: publicProfile(row), token: issueToken(row) });
+}
+
+/** True when [req] carries FORWARD_KEY: a call from the old project, not from an app. */
+function fromOldProject(req) {
+	const want = String(process.env.FORWARD_KEY || '');
+	const got = String(req.headers['x-forward-key'] || '');
+	if (want.length < 32 || got.length !== want.length) return false;
+	return crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want));
+}
+
+/**
+ * Old project: confirms who signed in with Zoho or Google (Catalyst checked
+ * their token against this project), then asks the new project for their
+ * session. Only the identity Catalyst vouched for is sent on.
+ */
+async function zohoViaNewProject(req, res) {
+	const zoho = await catalyst.initialize(req).userManagement().getCurrentUser().catch(() => null);
+	const email = String(zoho?.email_id || '').trim().toLowerCase();
+	if (!email) return sendJson(res, 401, { error: 'Sign in with Zoho, then try again.' });
+	const { status, json } = await forwarding.postNew('jumble_auth', 'zoho-trusted',
+		{ email_id: email, first_name: zoho.first_name || '', last_name: zoho.last_name || '' },
+		{ 'x-forward-key': process.env.FORWARD_KEY || '' });
+	return sendJson(res, status, json);
+}
+
+/** New project: the session for a person the old project has just vouched for. */
+async function zohoTrusted(req, admin, body, res) {
+	if (!fromOldProject(req)) {
+		return sendJson(res, 404, { error: 'Unknown route.' });
+	}
+	return sessionForZoho(admin, {
+		email_id: body.email_id, first_name: body.first_name, last_name: body.last_name
+	}, res);
 }
 
 async function signup(app, body, res) {
@@ -565,9 +603,18 @@ module.exports = async (req, res) => {
 			return sendJson(res, 405, { error: 'Use POST.' });
 		}
 
+		// After the move to the Jambav org (docs/MOVE_TO_JAMBAV.md).
+		if (forwarding.enabled()) {
+			// A Zoho or Google sign-in is checked here, by the project the old app
+			// signed in to; the new project then makes the session for that person.
+			if (route === 'zoho') return await zohoViaNewProject(req, res);
+			if (await forwarding.forward(req, res, 'jumble_auth')) return;
+		}
+
 		const body = await readBody(req);
 
 		if (route === 'login') return await login(app, body, res);
+		if (route === 'zoho-trusted') return await zohoTrusted(req, app, body, res);
 		if (route === 'signup') return await signup(app, body, res);
 		if (route === 'zoho') return await zohoSession(req, app, res);
 		if (route === 'username') return await changeUsername(req, app, body, res);

@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const Anthropic = require('@anthropic-ai/sdk');
 const { adoptOldId } = require('./lib/old-ids');
+const forwarding = require('./lib/forward');
 
 /**
  * The AI half of Daily Jumble.
@@ -640,6 +641,8 @@ module.exports = async (req, res) => {
 			res.writeHead(204);
 			return res.end();
 		}
+		// After the move to the Jambav org: everything goes to the new project.
+		if (await forwarding.forward(req, res, 'jumble_ai')) return;
 		if (req.method !== 'POST') return sendJson(res, 405, { error: 'Use POST.' });
 
 		// Signed-in players only: an open endpoint would be someone else's

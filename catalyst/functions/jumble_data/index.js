@@ -14,6 +14,7 @@ const { announceOnPublish, dueAtTimer, announce } = require('./lib/notify');
 const { cleanAbout, cleanAvatar, aboutProblem, aboutKey } = require('./lib/profile');
 const oldIds = require('./lib/old-ids');
 const { migrate } = require('./lib/migrate');
+const forwarding = require('./lib/forward');
 const { adoptOldId } = oldIds;
 
 /**
@@ -1184,6 +1185,8 @@ module.exports = async (req, res) => {
 			return res.end();
 		}
 		const path = new URL(req.url, `https://${req.headers.host || 'localhost'}`).pathname;
+		// After the move to the Jambav org: everything but the copy goes to the new project.
+		if (!/\/migrate\//.test(path) && await forwarding.forward(req, res, 'jumble_data')) return;
 		if (req.method === 'GET' && /\/(admin|upload)\/?$/.test(path)) {
 			res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
 			return res.end(uploadPage());
