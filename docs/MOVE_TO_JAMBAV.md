@@ -150,7 +150,7 @@ Choose a time with no puzzle release close by and no admin uploading, for exampl
 - Checked on the emulator with a login saved before the move: Home, stats and the leaderboard load from the new server, and an old saved login carries over. 199 app tests pass.
 - Weekend games played on old versions were saved in the new project through the forwarding.
 
-**To release:** the admin runs `NO_BUMP=1 tools/publish_update.sh "BluJem 1.40 is here! Bouncier celebrations when you crack a puzzle, and a faster, more reliable server. Your scores and streak come with you."`. For iPhone, archive 1.40.0 with build number 44 and upload it to TestFlight.
+**To release:** the admin runs `NO_BUMP=1 tools/publish_update.sh "BluJem 1.40 is here! Bouncier celebrations when you crack a puzzle, and a faster, more reliable server. Your scores and streak come with you."`. For iPhone: 1.40.0 (build 44) was archived and uploaded to App Store Connect on 7 Dec 2026 at 10:43 IST (`flutter build ipa` then `xcodebuild -exportArchive` with `destination: upload`). It then processes in TestFlight.
 
 **Left over from Phase 1:**
 - **Console (the admin):** in the new project's Authentication, turn on public sign-up and add Google and Zoho social login, as in the old project. Then register the Android and iPhone apps to get the new mobile settings files.
