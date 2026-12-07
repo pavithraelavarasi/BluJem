@@ -18,7 +18,7 @@ You can upload days ahead. A morning or Sunday puzzle uploaded ahead (or before 
 
 Open this page on your computer and sign in with your BluJem admin email and password:
 
-**https://blujem-60093843442.development.catalystserverless.in/server/jumble_data/execute/upload**
+**https://blujem-60058535742.development.catalystserverless.in/server/jumble_data/execute/upload**
 
 Admins can also upload in the app under **Upload → Type the letters**, after choosing the date and the slot.
 

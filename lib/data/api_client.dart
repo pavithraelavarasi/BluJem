@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 
 /// The Catalyst project's functions (BluJem, Development environment).
 /// The same backend the Android and iOS apps use; nothing secret lives here.
-const functionsBaseUrl = 'https://blujem-60093843442.development.catalystserverless.in';
+const functionsBaseUrl = 'https://blujem-60058535742.development.catalystserverless.in';
 
 /// The Catalyst functions the app calls.
 enum JumbleFunction {

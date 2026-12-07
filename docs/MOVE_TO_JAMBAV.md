@@ -144,6 +144,14 @@ Choose a time with no puzzle release close by and no admin uploading, for exampl
 - Point the app at `blujem-60058535742`.
 - Release 1.40.0. `tools/publish_update.sh` must upload to the new project.
 
+**Phase 3, prepared on 7 Dec 2026 (not yet published):**
+- The Super Admin registered the two apps (`com.dailyjumble.app` / `dailyjumble`, `com.bluejem.app` / `bluejem`). The two settings files were downloaded and installed in the app (git-ignored). The old ones are backed up outside the repo.
+- The app now talks to `blujem-60058535742` (`lib/data/api_client.dart`). The version is **1.40.0+41**. `tools/publish_update.sh` now publishes to the Jambav address.
+- Checked on the emulator with a login saved before the move: Home, stats and the leaderboard load from the new server, and an old saved login carries over. 199 app tests pass.
+- Weekend games played on old versions were saved in the new project through the forwarding.
+
+**To release:** the admin runs `NO_BUMP=1 tools/publish_update.sh "BluJem 1.40 is here! Bouncier celebrations when you crack a puzzle, and a faster, more reliable server. Your scores and streak come with you."`. For iPhone, archive 1.40.0 with build number 44 and upload it to TestFlight.
+
 **Left over from Phase 1:**
 - **Console (the admin):** in the new project's Authentication, turn on public sign-up and add Google and Zoho social login, as in the old project. Then register the Android and iPhone apps to get the new mobile settings files.
 - **Notifications cron:** create it paused, pointing at the new address. The URL carries the cron key, so it is set up in the console, not typed in chat.

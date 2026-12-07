@@ -24,7 +24,9 @@ cd "$(dirname "$0")/.."
 NOTES="${1:-}"
 # The server whose installed copies should be offered the update. Copies up to
 # 1.26.0 still ask the old DailyJumble server; 1.27.0 and later ask BluJem's.
-BASE="${UPDATE_SERVER:-https://blujem-60093843442.development.catalystserverless.in/server}"
+# BluJem now lives in the Jambav org project (docs/MOVE_TO_JAMBAV.md): copies up
+# to 1.39.0 still ask the old Pavithra-org address, which forwards to this one.
+BASE="${UPDATE_SERVER:-https://blujem-60058535742.development.catalystserverless.in/server}"
 SHARE_DIR="$HOME/WFH"
 export LANG=en_US.UTF-8
 command -v flutter >/dev/null || export PATH="$HOME/development/flutter/bin:$PATH"
