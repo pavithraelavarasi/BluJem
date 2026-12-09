@@ -224,6 +224,7 @@ function uploadPage() {
 		<figure class="preview hidden" id="wordlessPreviewBox"><img id="wordlessPreview" alt="Wordless cartoon to upload"><figcaption class="hint" id="wordlessNote">This wordless cartoon will be uploaded.</figcaption></figure>
 		<div class="msg" id="sameMsg"></div>
 		<div class="modal hidden" id="sameModal" role="alertdialog" aria-modal="true" aria-labelledby="sameTitle"><div class="box"><div class="ico">!</div><h3 id="sameTitle">Pictures don't match</h3><p>The wordless cartoon isn't the same picture as the cartoon. Please choose the right one.</p><div class="acts"><button type="button" class="plain hidden" id="sameAnyway">Upload anyway</button><button type="button" class="primary" id="sameOk">OK</button></div></div></div>
+		<div class="modal hidden" id="delModal" role="alertdialog" aria-modal="true" aria-labelledby="delTitle"><div class="box"><div class="ico">!</div><h3 id="delTitle">Delete this puzzle?</h3><p id="delText"></p><div class="acts"><button type="button" class="plain" id="delNo">Keep it</button><button type="button" class="primary" id="delYes" style="background:var(--bad);border-color:var(--bad)">Delete</button></div></div></div>
 		<div class="wordhead"><label for="text">Puzzle text <span class="hint">— one jumbled word per line, circled letters in CAPITALS; a blank line; then the answer boxes □ (or _), punctuation as printed. A new line in the boxes is where the answer wraps.</span></label><button type="button" class="shuffle" id="textExample" tabindex="-1" title="Fill in an example" aria-label="Fill in an example of the puzzle text">?</button></div>
 		<textarea id="text" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></textarea>
 		<button class="plain" id="checkBtn">Check</button>
@@ -956,13 +957,43 @@ function uploadPage() {
 				let status = p.published ? (p.publishAt <= Date.now() ? 'Live' : 'Scheduled') : 'Needs answers';
 				if (!p.published && p.finalAnswer) { drafts[p.id] = p; status = '<b>Draft</b> <button class="plain" data-check="' + esc(p.id) + '" style="margin:0;padding:4px 10px">Check</button>'; }
 				listed[p.id] = p;
-				const edit = editable(p) ? '<button class="plain" data-edit="' + esc(p.id) + '" style="margin:0;padding:4px 10px">Edit</button>' : '';
+				const edit = (editable(p) ? '<button class="plain" data-edit="' + esc(p.id) + '" style="margin:0;padding:4px 10px">Edit</button> ' : '')
+					+ '<button class="plain" data-del="' + esc(p.id) + '" style="margin:0;padding:4px 10px;color:var(--bad)">Delete</button>';
 				return '<tr><td><div class="thumbs" data-thumbs="' + esc(p.id) + '"><span class="none">…</span></div></td><td>' + esc(p.publishDate) + '</td><td>' + esc(SLOT_NAMES[p.slot] || p.slot) + '</td><td>' + when(p.publishAt) + '</td><td>' + status + '</td><td>' + edit + '</td></tr>';
 			}).join('') : '<tr><td colspan="6">Nothing uploaded from today on.</td></tr>';
 			document.querySelectorAll('[data-thumbs]').forEach((box) => thumbs(listed[box.dataset.thumbs], box));
 			document.querySelectorAll('[data-check]').forEach((b) => { b.onclick = () => openDraft(drafts[b.dataset.check]); });
 			document.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => startEdit(listed[b.dataset.edit]); });
+			document.querySelectorAll('[data-del]').forEach((b) => { b.onclick = () => deletePuzzle(listed[b.dataset.del]); });
 		} catch (e) { if (!quiet) $('list').innerHTML = '<tr><td colspan="6" class="bad">' + esc(e.message) + '</td></tr>'; }
+	}
+
+	// Delete: asks first, then removes the puzzle and its pictures. The server
+	// refuses one that players have already played (their scores would go).
+	function askDelete(p) {
+		return new Promise((done) => {
+			const live = p.published && p.publishAt <= Date.now();
+			$('delText').textContent = (p.publishDate + ' · ' + (SLOT_NAMES[p.slot] || p.slot))
+				+ (live ? '. This puzzle is LIVE: players can see it now.' : '.')
+				+ ' It is removed together with its pictures, and this cannot be undone.';
+			$('delModal').classList.remove('hidden');
+			$('delNo').focus();
+			const close = (yes) => { $('delModal').classList.add('hidden'); document.removeEventListener('keydown', onKey); done(yes); };
+			const onKey = (e) => { if (e.key === 'Escape') close(false); };
+			document.addEventListener('keydown', onKey);
+			$('delNo').onclick = () => close(false);
+			$('delYes').onclick = () => close(true);
+		});
+	}
+	async function deletePuzzle(p) {
+		if (!p || !(await askDelete(p))) return;
+		try {
+			await call(DATA + 'puzzles/delete', { id: p.id });
+			if (editing && editing.id === p.id) { clearForm(); }
+			show($('uploadMsg'), 'Deleted ' + p.publishDate + ' · ' + (SLOT_NAMES[p.slot] || p.slot) + '.', true);
+			loadList();
+		} catch (e) { show($('uploadMsg'), e.message, false); }
+		$('uploadMsg').scrollIntoView({ behavior: 'smooth', block: 'center' });
 	}
 
 	// Kept up to date without a refresh: changes made in the app, or in

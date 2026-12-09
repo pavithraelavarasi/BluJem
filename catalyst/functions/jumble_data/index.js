@@ -11,6 +11,7 @@ const { uploadPage } = require('./lib/upload-page');
 const { keyMatches, cartoonSource, wordlessSource, prepareDraft, draftPlace } = require('./lib/gpt-upload');
 const { wordlessKey, isWordlessKey, cartoonKeysFor } = require('./lib/wordless');
 const { announceOnPublish, dueAtTimer, announce } = require('./lib/notify');
+const { deletePuzzle } = require('./lib/delete-puzzle');
 const { cleanAbout, cleanAvatar, aboutProblem, aboutKey } = require('./lib/profile');
 const oldIds = require('./lib/old-ids');
 const { migrate } = require('./lib/migrate');
@@ -482,6 +483,34 @@ async function publishPuzzle(app, caller, body, res) {
 		puzzle: puzzleFromRow({ ...values, ...saved }),
 		notified
 	});
+}
+
+/**
+ * The admin's Delete: a puzzle nobody has played, with its pictures
+ * (lib/delete-puzzle.js). One that players have started is refused.
+ */
+async function removePuzzle(app, caller, body, res) {
+	if (caller.role !== 'admin') return sendJson(res, 403, { error: 'Only an admin can delete puzzles.' });
+	const bucket = app.stratus().bucket(BUCKET);
+	const table = app.datastore().table(PUZZLES);
+	const out = await deletePuzzle({
+		findPuzzle: async (id) => (await zcql(app, `SELECT * FROM ${PUZZLES} WHERE PuzzleId = '${quote(id)}'`))
+			.map((r) => r[PUZZLES]).filter(Boolean)[0] || null,
+		hasPlays: async (id) => {
+			for (const t of [PUZZLE_SCORES, COMPLETIONS]) {
+				const found = await zcql(app, `SELECT ROWID FROM ${t} WHERE PuzzleId = '${quote(id)}' LIMIT 0, 1`);
+				if (found.length) return true;
+			}
+			return false;
+		},
+		sheetInUse: async (key, rowId) => (await zcql(app, `SELECT ROWID FROM ${PUZZLES} WHERE SheetKey = '${quote(key)}'`))
+			.map((r) => r[PUZZLES]).filter(Boolean).some((r) => String(r.ROWID) !== String(rowId)),
+		deleteRow: (rowId) => table.deleteRow(rowId),
+		deleteObject: (key) => bucket.deleteObject(key)
+	}, body.id);
+	releasedSheets.clear();
+	const { status, ...rest } = out;
+	return sendJson(res, status, status === 200 ? rest : { error: out.error });
 }
 
 /**
@@ -1220,6 +1249,7 @@ module.exports = async (req, res) => {
 			case 'puzzles/publish': return await publishPuzzle(app, caller, body, res);
 			case 'puzzles/upload': return await uploadPuzzle(app, caller, body, res);
 			case 'puzzles/publish-draft': return await publishDraft(app, caller, body, res);
+			case 'puzzles/delete': return await removePuzzle(app, caller, body, res);
 			case 'puzzles/answers': return await puzzleAnswers(app, caller, body, res);
 			case 'puzzles/sheet': return await streamSheet(app, caller, body, res);
 			case 'admin/players': return await adminPlayers(app, caller, res);
