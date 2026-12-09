@@ -218,10 +218,10 @@ function uploadPage() {
 		</div>
 		<label for="cartoon">Cartoon <span class="hint">— the coloured cartoon only (PNG or JPEG). Leave empty to keep the one already uploaded.</span></label>
 		<input id="cartoon" type="file" accept="image/png,image/jpeg">
-		<figure class="preview hidden" id="cartoonPreviewBox"><img id="cartoonPreview" alt="Cartoon to upload"><figcaption class="hint">This cartoon will be uploaded.</figcaption></figure>
+		<figure class="preview hidden" id="cartoonPreviewBox"><img id="cartoonPreview" alt="Cartoon to upload"><figcaption class="hint" id="cartoonNote">This cartoon will be uploaded.</figcaption></figure>
 		<label for="wordless">Wordless cartoon <span class="hint">— the same cartoon with no speech bubbles or caption, for the picture players share. Optional; leave empty to keep the one already uploaded.</span></label>
 		<input id="wordless" type="file" accept="image/png,image/jpeg">
-		<figure class="preview hidden" id="wordlessPreviewBox"><img id="wordlessPreview" alt="Wordless cartoon to upload"><figcaption class="hint">This wordless cartoon will be uploaded.</figcaption></figure>
+		<figure class="preview hidden" id="wordlessPreviewBox"><img id="wordlessPreview" alt="Wordless cartoon to upload"><figcaption class="hint" id="wordlessNote">This wordless cartoon will be uploaded.</figcaption></figure>
 		<div class="msg" id="sameMsg"></div>
 		<div class="modal hidden" id="sameModal" role="alertdialog" aria-modal="true" aria-labelledby="sameTitle"><div class="box"><div class="ico">!</div><h3 id="sameTitle">Pictures don't match</h3><p>The wordless cartoon isn't the same picture as the cartoon. Please choose the right one.</p><div class="acts"><button type="button" class="plain hidden" id="sameAnyway">Upload anyway</button><button type="button" class="primary" id="sameOk">OK</button></div></div></div>
 		<div class="wordhead"><label for="text">Puzzle text <span class="hint">— one jumbled word per line, circled letters in CAPITALS; a blank line; then the answer boxes □ (or _), punctuation as printed. A new line in the boxes is where the answer wraps.</span></label><button type="button" class="shuffle" id="textExample" tabindex="-1" title="Fill in an example" aria-label="Fill in an example of the puzzle text">?</button></div>
@@ -708,12 +708,67 @@ function uploadPage() {
 	// browser can lose access to a chosen file a few minutes later (or when it
 	// lives in Google Photos or Drive), so waiting for Upload to read it fails.
 	const picked = {};
+
+	// Big pictures are the slow part of an upload (2 to 8 MB each, and the
+	// connection is the admin's). Before sending, a picture over 700 KB is
+	// scaled to at most 1600 px wide and saved as a high-quality JPEG, about a
+	// quarter of the size. Smaller ones, or any that would not get smaller, go
+	// as they are.
+	const MAX_W = 1600, JPEG_QUALITY = 0.9, KEEP_BELOW = 700 * 1024;
+	const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
+	async function shrunk(file) {
+		if (file.size < KEEP_BELOW || (file.type !== 'image/png' && file.type !== 'image/jpeg')) return file;
+		try {
+			const bmp = await createImageBitmap(file);
+			const scale = Math.min(1, MAX_W / bmp.width);
+			const canvas = document.createElement('canvas');
+			canvas.width = Math.round(bmp.width * scale);
+			canvas.height = Math.round(bmp.height * scale);
+			const ctx = canvas.getContext('2d');
+			ctx.fillStyle = '#fff';
+			ctx.fillRect(0, 0, canvas.width, canvas.height);
+			ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+			if (bmp.close) bmp.close();
+			const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', JPEG_QUALITY));
+			return blob && blob.size < file.size * 0.9 ? blob : file;
+		} catch (e) { return file; }
+	}
+
+	// The same as call(), for the big upload: reports how much has been sent.
+	function callWithProgress(url, body, onProgress) {
+		return new Promise((resolve, reject) => {
+			const xhr = new XMLHttpRequest();
+			xhr.open('POST', url);
+			xhr.setRequestHeader('Content-Type', 'application/json');
+			if (token) xhr.setRequestHeader('X-Jumble-Token', token);
+			xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded, e.total); };
+			xhr.onerror = () => reject(new Error('The upload could not reach the server. Check the connection and try again.'));
+			xhr.onload = () => {
+				let json = {};
+				try { json = JSON.parse(xhr.responseText); } catch (e) {}
+				if (xhr.status === 401 && token) { signOut(); return reject(new Error('Signed out. Sign in again.')); }
+				if (xhr.status < 200 || xhr.status >= 300) {
+					if (!json.problems) return reject(new Error(json.error || ('Request failed (' + xhr.status + ').')));
+				}
+				resolve(json);
+			};
+			xhr.send(JSON.stringify(body));
+		});
+	}
 	function previewFile(input, img, box) {
 		if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
 		const file = input.files[0];
 		delete picked[input.id];
 		if (!file) { img.removeAttribute('src'); box.classList.add('hidden'); return; }
-		picked[input.id] = readFile(file, input.id === 'wordless' ? 'wordless cartoon' : 'cartoon');
+		const what = input.id === 'wordless' ? 'wordless cartoon' : 'cartoon';
+		const note = $(input.id + 'Note');
+		const plain = what === 'cartoon' ? 'This cartoon will be uploaded.' : 'This wordless cartoon will be uploaded.';
+		note.textContent = plain + ' Getting it ready…';
+		picked[input.id] = shrunk(file).then((small) => {
+			if (input.files[0] !== file) return '';
+			note.textContent = plain + (small === file ? ' (' + mb(file.size) + ', sent as it is)' : ' (' + mb(file.size) + ' made smaller: ' + mb(small.size) + ' to send)');
+			return readFile(small, what);
+		});
 		picked[input.id].catch((e) => show($('uploadMsg'), e.message, false));
 		img.src = URL.createObjectURL(file);
 		box.classList.remove('hidden');
@@ -826,7 +881,12 @@ function uploadPage() {
 				answers: words.some(Boolean) || final ? { words, final } : null
 			});
 			show($('uploadMsg'), 'Uploading…', true);
-			const reply = await call(DATA + 'puzzles/upload', body);
+			const started = Date.now();
+			const reply = await callWithProgress(DATA + 'puzzles/upload', body, (sent, total) => {
+				show($('uploadMsg'), sent < total
+					? 'Uploading… ' + Math.round(sent * 100 / total) + '% (' + mb(sent) + ' of ' + mb(total) + ')'
+					: 'Saving… (sent ' + mb(total) + ' in ' + Math.max(1, Math.round((Date.now() - started) / 1000)) + 's)', true);
+			});
 			if (reply.problems && reply.problems.length) { show($('uploadMsg'), reply.problems.join('\\n'), false); return; }
 			show($('uploadMsg'), (reply.published ? 'Published. ' : 'Saved. ') + 'Goes live ' + reply.goesLive + '.' + (reply.notified && reply.notified.sent ? ' Players have been notified.' : '') + (reply.warnings && reply.warnings.length ? '\\n' + reply.warnings.join('\\n') : ''), true);
 			if (editing && !reply.published) show($('uploadMsg'), 'Saved, but NOT published: fill in every answer and the final answer, then Upload again.', false);
