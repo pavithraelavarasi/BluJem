@@ -183,6 +183,7 @@ function uploadPage() {
 		<div class="tiles2">
 			<button class="tile2" id="goUpload"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><b>Upload puzzles</b><span class="hint">Add a puzzle, check drafts, and see or edit what's uploaded.</span><span class="go">Open &rarr;</span></button>
 			<button class="tile2" id="goBoard"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></span><b>Leaderboard</b><span class="hint">Every player: when they joined, games played and total score.</span><span class="go">Open &rarr;</span></button>
+			<button class="tile2" id="goOlder"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><b>Older puzzles</b><span class="hint">Every puzzle from before today, by day, with its pictures.</span><span class="go">Open &rarr;</span></button>
 		</div>
 	</section>
 
@@ -308,7 +309,7 @@ function uploadPage() {
 	// Three screens after sign-in: the Admin home with its two buttons, Upload
 	// and Leaderboard. The address (#upload, #leaderboard) says which, so the
 	// browser's back button returns to the home.
-	const VIEWS = { home: ['home'], upload: ['uploadLead', 'form', 'upcoming', 'older'], leaderboard: ['players'] };
+	const VIEWS = { home: ['home'], upload: ['uploadLead', 'form', 'upcoming'], older: ['older'], leaderboard: ['players'] };
 	const ALL = ['signin', 'home', 'backBar', 'uploadLead', 'form', 'upcoming', 'older', 'draft', 'players'];
 	let signedInNow = false;
 
@@ -318,16 +319,17 @@ function uploadPage() {
 		ALL.forEach((id) => $(id).classList.add('hidden'));
 		VIEWS[view].forEach((id) => $(id).classList.remove('hidden'));
 		if (view !== 'home') $('backBar').classList.remove('hidden');
-		$('crumbHere').textContent = view === 'upload' ? 'Upload puzzles' : view === 'leaderboard' ? 'Leaderboard' : '';
+		$('crumbHere').textContent = view === 'upload' ? 'Upload puzzles' : view === 'older' ? 'Older puzzles' : view === 'leaderboard' ? 'Leaderboard' : '';
 		$('signOutBtn').classList.remove('hidden');
-		if (view === 'upload') loadList();
+		if (view === 'upload' || view === 'older') loadList();
 		if (view === 'leaderboard') loadPlayers();
-		document.title = view === 'upload' ? 'Upload · BluJem Admin' : view === 'leaderboard' ? 'Leaderboard · BluJem Admin' : 'BluJem Admin';
+		document.title = view === 'upload' ? 'Upload · BluJem Admin' : view === 'older' ? 'Older puzzles · BluJem Admin' : view === 'leaderboard' ? 'Leaderboard · BluJem Admin' : 'BluJem Admin';
 		window.scrollTo(0, 0);
 	}
 	window.addEventListener('hashchange', showView);
 	$('goUpload').onclick = () => { location.hash = 'upload'; };
 	$('goBoard').onclick = () => { location.hash = 'leaderboard'; };
+	$('goOlder').onclick = () => { location.hash = 'older'; };
 	$('backBtn').onclick = () => { location.hash = ''; };
 
 	function signOut() {
@@ -1002,7 +1004,7 @@ function uploadPage() {
 		$('olderMore').classList.toggle('hidden', !!day || left <= 0);
 		$('olderMore').textContent = 'Show ' + Math.min(10, left) + ' more';
 		document.querySelectorAll('[data-othumbs]').forEach((box) => thumbs(listed[box.dataset.othumbs], box));
-		document.querySelectorAll('[data-oedit]').forEach((b) => { b.onclick = () => startEdit(listed[b.dataset.oedit]); });
+		document.querySelectorAll('[data-oedit]').forEach((b) => { b.onclick = () => { const p = listed[b.dataset.oedit]; location.hash = 'upload'; setTimeout(() => startEdit(p), 60); }; });
 	}
 	$('olderDay').onchange = () => drawOlder();
 	$('olderAll').onclick = () => { $('olderDay').value = ''; olderShown = 10; drawOlder(); };
@@ -1042,7 +1044,7 @@ function uploadPage() {
 	function syncNow() {
 		if (!signedInNow || document.hidden) return;
 		const view = location.hash.slice(1);
-		if (view === 'upload') loadList(true);
+		if (view === 'upload' || view === 'older') loadList(true);
 		else if (view === 'leaderboard') loadPlayers(true);
 	}
 	document.addEventListener('visibilitychange', syncNow);
