@@ -251,6 +251,17 @@ function uploadPage() {
 		<div class="msg" id="listMsg"></div>
 	</section>
 
+	<section id="older" class="hidden">
+		<h2>Older puzzles <span class="hint" id="olderCount"></span></h2>
+		<p class="hint">Puzzles from before today, newest first. Pick a day to see only that day's puzzles.</p>
+		<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0">
+			<input type="date" id="olderDay" aria-label="Show one day" style="width:auto">
+			<button class="plain" id="olderAll" style="margin:0">Show all</button>
+		</div>
+		<div class="scroll"><table><thead><tr><th>Pictures</th><th>Date</th><th>Slot</th><th>Status</th><th></th></tr></thead><tbody id="olderList"></tbody></table></div>
+		<button class="plain" id="olderMore" style="margin-top:12px">Show 10 more</button>
+	</section>
+
 	<section id="players" class="hidden">
 		<h2>All players <span class="hint" id="playerCount"></span></h2>
 		<p class="hint">Every player, most points first. Only admins can see this list.</p>
@@ -297,8 +308,8 @@ function uploadPage() {
 	// Three screens after sign-in: the Admin home with its two buttons, Upload
 	// and Leaderboard. The address (#upload, #leaderboard) says which, so the
 	// browser's back button returns to the home.
-	const VIEWS = { home: ['home'], upload: ['uploadLead', 'form', 'upcoming'], leaderboard: ['players'] };
-	const ALL = ['signin', 'home', 'backBar', 'uploadLead', 'form', 'upcoming', 'draft', 'players'];
+	const VIEWS = { home: ['home'], upload: ['uploadLead', 'form', 'upcoming', 'older'], leaderboard: ['players'] };
+	const ALL = ['signin', 'home', 'backBar', 'uploadLead', 'form', 'upcoming', 'older', 'draft', 'players'];
 	let signedInNow = false;
 
 	function showView() {
@@ -965,8 +976,37 @@ function uploadPage() {
 			document.querySelectorAll('[data-check]').forEach((b) => { b.onclick = () => openDraft(drafts[b.dataset.check]); });
 			document.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => startEdit(listed[b.dataset.edit]); });
 			document.querySelectorAll('[data-del]').forEach((b) => { b.onclick = () => deletePuzzle(listed[b.dataset.del]); });
+			olderAll = all.filter((p) => p.publishDate < today)
+				.sort((a, b) => b.publishDate.localeCompare(a.publishDate) || SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot));
+			drawOlder();
 		} catch (e) { if (!quiet) $('list').innerHTML = '<tr><td colspan="6" class="bad">' + esc(e.message) + '</td></tr>'; }
 	}
+
+	// Older puzzles: everything before today, newest first, 10 at a time, or
+	// just one day when a day is picked. Drawn from the same list as above.
+	const SLOT_ORDER = ['morning', 'evening', 'night', 'sunday'];
+	let olderAll = [];
+	let olderShown = 10;
+	function drawOlder() {
+		const day = $('olderDay').value;
+		const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+		const matches = day ? olderAll.filter((p) => p.publishDate === day) : olderAll;
+		const shown = day ? matches : matches.slice(0, olderShown);
+		$('olderCount').textContent = '— ' + olderAll.length + (olderAll.length === 1 ? ' puzzle' : ' puzzles');
+		$('olderList').innerHTML = shown.length ? shown.map((p) => {
+			listed[p.id] = p;
+			const edit = editable(p) ? '<button class="plain" data-oedit="' + esc(p.id) + '" style="margin:0;padding:4px 10px">Edit</button>' : '';
+			return '<tr><td><div class="thumbs" data-othumbs="' + esc(p.id) + '"><span class="none">…</span></div></td><td>' + esc(p.publishDate) + '</td><td>' + esc(SLOT_NAMES[p.slot] || p.slot) + '</td><td>' + (p.published ? 'Was live' : 'Not published') + '</td><td>' + edit + '</td></tr>';
+		}).join('') : '<tr><td colspan="5">' + (day ? (day >= today ? 'Today and later days are in the list above.' : 'Nothing was uploaded for ' + esc(day) + '.') : 'No older puzzles.') + '</td></tr>';
+		const left = matches.length - shown.length;
+		$('olderMore').classList.toggle('hidden', !!day || left <= 0);
+		$('olderMore').textContent = 'Show ' + Math.min(10, left) + ' more';
+		document.querySelectorAll('[data-othumbs]').forEach((box) => thumbs(listed[box.dataset.othumbs], box));
+		document.querySelectorAll('[data-oedit]').forEach((b) => { b.onclick = () => startEdit(listed[b.dataset.oedit]); });
+	}
+	$('olderDay').onchange = () => drawOlder();
+	$('olderAll').onclick = () => { $('olderDay').value = ''; olderShown = 10; drawOlder(); };
+	$('olderMore').onclick = () => { olderShown += 10; drawOlder(); };
 
 	// Delete: asks first, then removes the puzzle and its pictures. The server
 	// refuses one that players have already played (their scores would go).
