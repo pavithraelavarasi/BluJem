@@ -17,42 +17,41 @@ Future<ui.Image> _decode(List<int> bytes) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the card says the time, and the puzzle quip at the bottom', () {
-    WinCard card({int? seconds, String quip = ''}) => WinCard(
+  test('the card says the time', () {
+    WinCard card({int? seconds}) => WinCard(
       logo: _none,
       sheet: _none,
       cartoon: const BoxRect(0, 0, 1, 1),
-      answer: 'HOLES STORY',
       seconds: seconds,
-      quip: quip,
     );
     expect(card(seconds: 102).timeLine, 'Solved in 1:42');
     expect(card().timeLine, 'Solved!');
-    expect(card(seconds: 102, quip: ' Fore! ').taunt, 'Fore!');
-    expect(card(seconds: 102).taunt, 'Can you match my time?');
-    expect(card(quip: '  ').taunt, 'Can you solve it?');
   });
 
-  test('a puzzle carries the admin quip from the server and through the cache', () {
-    final p = Puzzle.fromJson({'id': 'p', 'publishDate': '2026-11-28', 'quip': 'Fore! Can you crack it?'});
-    expect(p.quip, 'Fore! Can you crack it?');
-    expect(Puzzle.fromJson(p.toJson()).quip, 'Fore! Can you crack it?');
-    expect(Puzzle.fromJson({'id': 'q'}).quip, '');
-  });
+  test(
+    'a puzzle carries the admin quip from the server and through the cache',
+    () {
+      final p = Puzzle.fromJson({
+        'id': 'p',
+        'publishDate': '2026-11-28',
+        'quip': 'Fore! Can you crack it?',
+      });
+      expect(p.quip, 'Fore! Can you crack it?');
+      expect(Puzzle.fromJson(p.toJson()).quip, 'Fore! Can you crack it?');
+      expect(Puzzle.fromJson({'id': 'q'}).quip, '');
+    },
+  );
 
-  test('answer squares mix the four row colours the same way every time', () {
-    final colours = [for (var i = 0; i < 8; i++) answerTileColour(i)];
-    expect(colours.sublist(0, 4).toSet().length, 4);
-    expect(colours.sublist(4), colours.sublist(0, 4));
-  });
-
-  test('the message invites friends to match the time', () {
-    expect(winMessage(seconds: 84), 'I solved BluJem in 1:24. Can you match my time?!');
-    expect(winMessage(seconds: 725), 'I solved BluJem in 12:05. Can you match my time?!');
-    expect(winMessage(), 'I solved BluJem. Can you solve it too?!');
-    for (final m in [winMessage(seconds: 84), winMessage()]) {
+  test('the message carries the quip, not the time', () {
+    expect(
+      winMessage(quip: ' Fore! Can you crack it? '),
+      'I solved BluJem! Fore! Can you crack it?',
+    );
+    expect(winMessage(), 'I solved BluJem! Can you solve it too?');
+    for (final m in [winMessage(quip: 'Fore!'), winMessage()]) {
       expect(m.toLowerCase(), isNot(contains('jumble')));
       expect(m.toLowerCase(), isNot(contains('today')));
+      expect(m, isNot(contains(':')));
     }
   });
 
@@ -63,8 +62,14 @@ void main() {
   });
 
   test('a shared picture shows the handle, never the email', () {
-    Account a(String name, String username) =>
-        Account(id: '1', email: 'p@x.com', name: name, username: username, role: 'player', token: 't');
+    Account a(String name, String username) => Account(
+      id: '1',
+      email: 'p@x.com',
+      name: name,
+      username: username,
+      role: 'player',
+      token: 't',
+    );
     expect(sharedName(a('Pavi S', 'Paviadmin')), 'Paviadmin');
     expect(sharedName(a('Pavi S', '')), 'Pavi S');
     expect(sharedName(a('p@x.com', '')), '');
@@ -77,14 +82,18 @@ void main() {
   });
 
   testWidgets('the card draws to a PNG 1080 wide', (tester) async {
-    final font = FontLoader('Fredoka')..addFont(rootBundle.load('assets/fonts/Fredoka.ttf'));
+    final font = FontLoader('Fredoka')
+      ..addFont(rootBundle.load('assets/fonts/Fredoka.ttf'));
     await font.load();
     await tester.runAsync(() async {
       final card = WinCard(
-        logo: await _decode(File('assets/images/blujem_logo.png').readAsBytesSync()),
-        sheet: await _decode(File('assets/bundled/sheet_jul18.png').readAsBytesSync()),
+        logo: await _decode(
+          File('assets/images/blujem_logo.png').readAsBytesSync(),
+        ),
+        sheet: await _decode(
+          File('assets/bundled/sheet_jul18.png').readAsBytesSync(),
+        ),
         cartoon: const BoxRect(0.495, 0.103, 0.465, 0.704),
-        answer: '"HOLES" STORY',
         captionTop: 0.85,
         seconds: 137,
         date: '2026-11-28',
@@ -118,11 +127,16 @@ void main() {
   });
 
   testWidgets('the app card draws to a PNG 1080 wide', (tester) async {
-    final font = FontLoader('Fredoka')..addFont(rootBundle.load('assets/fonts/Fredoka.ttf'));
+    final font = FontLoader('Fredoka')
+      ..addFont(rootBundle.load('assets/fonts/Fredoka.ttf'));
     await font.load();
     await tester.runAsync(() async {
-      final logo = await _decode(File('assets/images/blujem_logo.png').readAsBytesSync());
-      final png = await renderAppCard(AppCard(logo: logo, brag: "I'm on a 5-day streak · 12 puzzles solved"));
+      final logo = await _decode(
+        File('assets/images/blujem_logo.png').readAsBytesSync(),
+      );
+      final png = await renderAppCard(
+        AppCard(logo: logo, brag: "I'm on a 5-day streak · 12 puzzles solved"),
+      );
       final image = await _decode(png);
       expect(image.width, 1080);
       expect(image.height, greaterThan(1200));
