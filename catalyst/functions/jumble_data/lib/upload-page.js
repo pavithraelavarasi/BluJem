@@ -123,6 +123,22 @@ function uploadPage() {
 	.welcome h2 { font-size: 1.6rem; margin: 0 0 2px; }
 	.welcome p { margin: 0; color: var(--soft); }
 	.tiles2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+	.calcard { background: var(--card); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); display: flex; flex-direction: column; cursor: default; gap: 6px; padding: 18px 20px; align-items: stretch; }
+	.calcard:hover { transform: none; }
+	.calcard .head { display: flex; align-items: center; justify-content: space-between; font: 600 1.05rem/1.2 Fredoka, Inter, sans-serif; }
+	.calcard .head button { margin: 0; padding: 2px 10px; }
+	.calcard .sub { font-size: .85rem; color: #55524B; margin-bottom: 2px; }
+	.calcard .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+	.calcard .dow { font-size: .72rem; color: #7a7266; font-weight: 600; }
+	.calcard .d { height: 32px; line-height: 32px; border-radius: 9px; font-size: .88rem; border: 1px solid transparent; }
+	.calcard .d.some { background: #F2C14E; font-weight: 700; }
+	.calcard .d.full { background: #7CC98A; font-weight: 700; }
+	.calcard .d.today { text-decoration: underline; font-weight: 800; }
+	.calcard .d.has:hover { border-color: var(--accent); }
+	.calcard .key { display: flex; gap: 14px; font-size: .76rem; color: #7a7266; margin-top: 2px; }
+	.calcard .key i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+	.caltip { position: fixed; z-index: 50; background: #1B2A4E; color: #fff; border-radius: 10px; padding: 8px 12px; font-size: .84rem; line-height: 1.5; pointer-events: none; box-shadow: 0 8px 24px rgba(22,38,74,.3); }
+	.caltip b { color: #F2C14E; }
 	@media (max-width: 560px) { .tiles2 { grid-template-columns: 1fr; } }
 	button.tile2 { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; padding: 26px 24px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 20px; font-weight: 400; box-shadow: var(--shadow); transition: transform .15s, box-shadow .15s, border-color .15s; }
 	button.tile2:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 2px 4px rgba(22,38,74,.08), 0 14px 32px rgba(22,38,74,.12); background: var(--card); }
@@ -184,7 +200,9 @@ function uploadPage() {
 			<button class="tile2" id="goUpload"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><b>Upload puzzles</b><span class="hint">Add a puzzle, check drafts, and see or edit what's uploaded.</span><span class="go">Open &rarr;</span></button>
 			<button class="tile2" id="goBoard"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></span><b>Leaderboard</b><span class="hint">Every player: when they joined, games played and total score.</span><span class="go">Open &rarr;</span></button>
 			<button class="tile2" id="goOlder"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><b>Older puzzles</b><span class="hint">Every puzzle from before today, by day, with its pictures.</span><span class="go">Open &rarr;</span></button>
+			<div class="tile2 calcard" id="homeCal"></div>
 		</div>
+		<div id="calTip" class="caltip hidden"></div>
 	</section>
 
 	<div id="backBar" class="crumbs hidden"><button class="plain back" id="backBtn">&larr; Admin home</button><span class="here" id="crumbHere"></span></div>
@@ -323,6 +341,7 @@ function uploadPage() {
 		$('signOutBtn').classList.remove('hidden');
 		if (view === 'upload' || view === 'older') loadList();
 		if (view === 'leaderboard') loadPlayers();
+		if (view === 'home') loadHomeCal();
 		document.title = view === 'upload' ? 'Upload · BluJem Admin' : view === 'older' ? 'Older puzzles · BluJem Admin' : view === 'leaderboard' ? 'Leaderboard · BluJem Admin' : 'BluJem Admin';
 		window.scrollTo(0, 0);
 	}
@@ -1041,11 +1060,80 @@ function uploadPage() {
 	// Kept up to date without a refresh: changes made in the app, or in
 	// another tab, show here when this tab comes back into view and every
 	// 20 seconds while it is in view.
+	// The home calendar: which days have puzzles uploaded, and on hover how
+	// many players solved each one. Read-only; the form has its own picker.
+	let homeDays = {};
+	let homeSolves = {};
+	let homeMonth = null;
+	let homeSeen = '';
+	async function loadHomeCal(quiet) {
+		try {
+			const [list, sol] = await Promise.all([call(DATA + 'puzzles/list', { client: 2, all: true }), call(DATA + 'admin/solves')]);
+			const seen = JSON.stringify(list.puzzles || []) + JSON.stringify(sol.solves || {});
+			if (quiet && seen === homeSeen) return;
+			homeSeen = seen;
+			homeDays = {};
+			(list.puzzles || []).forEach((p) => { (homeDays[p.publishDate] = homeDays[p.publishDate] || []).push({ slot: p.slot, id: p.id, published: p.published }); });
+			homeSolves = sol.solves || {};
+			drawHomeCal();
+		} catch (e) { if (!quiet) $('homeCal').innerHTML = '<span class="bad">' + esc(e.message) + '</span>'; }
+	}
+	function drawHomeCal() {
+		const todayIso = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+		if (!homeMonth) homeMonth = todayIso.slice(0, 7);
+		const [y, m] = homeMonth.split('-').map(Number);
+		const first = new Date(Date.UTC(y, m - 1, 1));
+		const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+		const pad = (n) => String(n).padStart(2, '0');
+		const dates = Object.keys(homeDays).sort();
+		const last = dates.length ? dates[dates.length - 1] : '';
+		let cells = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => '<span class="dow">' + d + '</span>').join('');
+		cells += '<span></span>'.repeat(first.getUTCDay());
+		for (let d = 1; d <= count; d++) {
+			const iso = y + '-' + pad(m) + '-' + pad(d);
+			const slots = homeDays[iso] || [];
+			const done = DAY_SLOTS.filter((s) => slots.some((p) => p.slot === s)).length;
+			const cls = ['d', done >= 3 ? 'full' : done ? 'some' : '', done ? 'has' : '', iso === todayIso ? 'today' : ''].filter(Boolean).join(' ');
+			cells += '<span class="' + cls + '" data-d="' + iso + '">' + d + '</span>';
+		}
+		const name = first.toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+		const upTo = last ? 'Puzzles uploaded up to <b>' + new Date(last + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) + '</b>' : 'Nothing uploaded yet';
+		$('homeCal').innerHTML = '<div class="head"><button type="button" class="plain" data-hm="-1" aria-label="Previous month">‹</button><span>' + name + '</span><button type="button" class="plain" data-hm="1" aria-label="Next month">›</button></div>'
+			+ '<div class="sub">' + upTo + '</div><div class="days">' + cells + '</div>'
+			+ '<div class="key"><span><i style="background:#7CC98A"></i>All 3 uploaded</span><span><i style="background:#F2C14E"></i>Some</span></div>';
+		$('homeCal').querySelectorAll('[data-hm]').forEach((b) => { b.onclick = () => {
+			const t = new Date(Date.UTC(y, m - 1 + Number(b.dataset.hm), 1));
+			homeMonth = t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1);
+			drawHomeCal();
+		}; });
+		$('homeCal').querySelectorAll('.d.has').forEach((el) => {
+			el.onmouseenter = () => {
+				const iso = el.dataset.d;
+				const slots = homeDays[iso];
+				const lines = DAY_SLOTS.map((s) => {
+					const p = slots.find((x) => x.slot === s);
+					if (!p) return SLOT_NAMES[s] + ': not uploaded';
+					if (iso > todayIso) return SLOT_NAMES[s] + ': scheduled';
+					const n = homeSolves[p.id] || 0;
+					return SLOT_NAMES[s] + ': <b>' + n + '</b> solved';
+				});
+				const tip = $('calTip');
+				tip.innerHTML = '<b>' + new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + '</b><br>' + lines.join('<br>');
+				tip.classList.remove('hidden');
+				const r = el.getBoundingClientRect();
+				tip.style.left = Math.max(8, Math.min(window.innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2)) + 'px';
+				tip.style.top = (r.top - tip.offsetHeight - 8 < 8 ? r.bottom + 8 : r.top - tip.offsetHeight - 8) + 'px';
+			};
+			el.onmouseleave = () => $('calTip').classList.add('hidden');
+		});
+	}
+
 	function syncNow() {
 		if (!signedInNow || document.hidden) return;
 		const view = location.hash.slice(1);
 		if (view === 'upload' || view === 'older') loadList(true);
 		else if (view === 'leaderboard') loadPlayers(true);
+		else loadHomeCal(true);
 	}
 	document.addEventListener('visibilitychange', syncNow);
 	window.addEventListener('focus', syncNow);

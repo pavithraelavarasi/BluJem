@@ -1191,6 +1191,21 @@ async function adminPlayers(app, caller, res) {
 	return sendJson(res, 200, { players: playerRows(users, totals) });
 }
 
+/**
+ * How many players have solved each puzzle, as { puzzleId: count }, for the
+ * admin's calendar. Admins only.
+ */
+async function adminSolves(app, caller, res) {
+	if (caller.role !== 'admin') return sendJson(res, 403, { error: 'Only an admin can see solve counts.' });
+	const rows = await allRows(app, COMPLETIONS, `SELECT PuzzleId FROM ${COMPLETIONS}`);
+	const solves = {};
+	for (const r of rows) {
+		const id = String(r.PuzzleId || '');
+		if (id) solves[id] = (solves[id] || 0) + 1;
+	}
+	return sendJson(res, 200, { solves });
+}
+
 /** Users joined with their score totals; a player with no score yet shows 0. */
 function playerRows(users, totals) {
 	const byUser = new Map(totals.map((t) => [String(t.UserId), t]));
@@ -1253,6 +1268,7 @@ module.exports = async (req, res) => {
 			case 'puzzles/answers': return await puzzleAnswers(app, caller, body, res);
 			case 'puzzles/sheet': return await streamSheet(app, caller, body, res);
 			case 'admin/players': return await adminPlayers(app, caller, res);
+			case 'admin/solves': return await adminSolves(app, caller, res);
 			case 'admin/migrate-slots': return await migrateSlots(app, caller, res);
 			case 'completions/list': return await listCompletions(app, caller, res);
 			case 'completions/record': return await recordCompletion(app, caller, body, res);
