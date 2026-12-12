@@ -111,7 +111,23 @@ function readToken(req) {
 const quote = (value) => String(value).replace(/'/g, "''");
 
 async function zcql(app, query) {
-	const rows = await app.zcql().executeZCQLQuery(query);
+	// Catalyst's Data Store now and then answers a good SELECT with "ZCQL QUERY
+	// ERROR: Error occurred during query processing" and answers the same query
+	// fine a moment later. A read is safe to ask again, so it gets up to two more
+	// tries before the caller sees a failure (players and the admin page saw
+	// "Something went wrong" for it).
+	const read = /^\s*select\b/i.test(query);
+	let rows;
+	for (let attempt = 0; ; attempt++) {
+		try {
+			rows = await app.zcql().executeZCQLQuery(query);
+			break;
+		} catch (e) {
+			if (!read || attempt >= 2 || (e && e.code) !== 'ZCQL QUERY ERROR') throw e;
+			console.warn('ZCQL read failed, trying again:', query.slice(0, 80));
+			await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+		}
+	}
 	for (const r of rows || []) if (r && r[PUZZLES]) cleanPuzzleRow(r[PUZZLES]);
 	return rows;
 }

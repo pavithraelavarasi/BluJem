@@ -309,14 +309,30 @@ function uploadPage() {
 	const $ = (id) => document.getElementById(id);
 	let token = sessionStorage.getItem('blujemToken') || '';
 
+	// Reads that are safe to ask again if the server hiccups once (a Catalyst
+	// Data Store blip answers 500 "Something went wrong", then works).
+	const READS = ['puzzles/list', 'admin/players', 'admin/solves', 'execute/me'];
 	async function call(url, body) {
-		const res = await fetch(url, {
-			method: 'POST',
-			headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { 'X-Jumble-Token': token } : {}),
-			body: JSON.stringify(body || {})
-		});
+		const again = READS.some((r) => url.endsWith(r));
+		let res;
 		let json = {};
-		try { json = await res.json(); } catch (e) {}
+		for (let attempt = 0; ; attempt++) {
+			try {
+				res = await fetch(url, {
+					method: 'POST',
+					headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { 'X-Jumble-Token': token } : {}),
+					body: JSON.stringify(body || {})
+				});
+			} catch (e) {
+				if (!again || attempt >= 2) throw new Error('Could not reach the server. Check the connection and try again.');
+				await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+				continue;
+			}
+			json = {};
+			try { json = await res.json(); } catch (e) {}
+			if (again && res.status >= 500 && attempt < 2) { await new Promise((r) => setTimeout(r, 600 * (attempt + 1))); continue; }
+			break;
+		}
 		if (res.status === 401 && token) { signOut(); throw new Error('Signed out. Sign in again.'); }
 		if (!res.ok && !json.problems) throw new Error(json.error || ('Request failed (' + res.status + ').'));
 		return json;
