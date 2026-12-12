@@ -37,9 +37,7 @@ class ClockChip extends StatelessWidget {
       );
     }
     final low = game.remainingSeconds <= 30 && !game.completed;
-    final seconds = game.completed
-        ? game.elapsedAtCompletion ?? 0
-        : game.remainingSeconds;
+    final seconds = game.completed ? game.elapsedAtCompletion ?? 0 : game.remainingSeconds;
     return Semantics(
       label: game.completed
           ? 'Finished in ${clock(seconds)}'
@@ -53,11 +51,7 @@ class ClockChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              game.paused ? Icons.pause_rounded : Icons.timer_outlined,
-              size: 18,
-              color: low ? p.warning : p.ink,
-            ),
+            Icon(game.paused ? Icons.pause_rounded : Icons.timer_outlined, size: 18, color: low ? p.warning : p.ink),
             const SizedBox(width: 4),
             Text(
               clock(seconds),
@@ -86,29 +80,17 @@ class SpeedChip extends StatelessWidget {
     final x = Multipliers.at(seconds);
     final left = Multipliers.secondsLeftAt(seconds);
     return Tooltip(
-      message: left == null
-          ? 'Speed bonus: 1x'
-          : '${x}x for ${clock(left)} more',
+      message: left == null ? 'Speed bonus: 1x' : '${x}x for ${clock(left)} more',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: x > 1 ? p.accent : p.sunken,
-          borderRadius: BorderRadius.circular(20),
-        ),
+        decoration: BoxDecoration(color: x > 1 ? p.accent : p.sunken, borderRadius: BorderRadius.circular(20)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.bolt_rounded,
-              size: 18,
-              color: x > 1 ? p.tileInk : p.inkSoft,
-            ),
+            Icon(Icons.bolt_rounded, size: 18, color: x > 1 ? p.tileInk : p.inkSoft),
             Text(
               '${x}x',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: x > 1 ? p.tileInk : p.inkSoft,
-              ),
+              style: TextStyle(fontWeight: FontWeight.w700, color: x > 1 ? p.tileInk : p.inkSoft),
             ),
           ],
         ),
@@ -119,13 +101,7 @@ class SpeedChip extends StatelessWidget {
 
 /// A note above the board: a title in the accent and a line of body text.
 class NoticeCard extends StatelessWidget {
-  const NoticeCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.body,
-    this.action,
-  });
+  const NoticeCard({super.key, required this.icon, required this.title, required this.body, this.action});
   final IconData icon;
   final String title;
   final String body;
@@ -136,10 +112,7 @@ class NoticeCard extends StatelessWidget {
     final p = context.palette;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: p.accentSoft,
-        borderRadius: BorderRadius.circular(18),
-      ),
+      decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(18)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -152,11 +125,7 @@ class NoticeCard extends StatelessWidget {
                 Text(title, style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 4),
                 Text(body, style: TextStyle(color: p.inkSoft, height: 1.35)),
-                if (action != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: action,
-                  ),
+                if (action != null) Padding(padding: const EdgeInsets.only(top: 8), child: action),
               ],
             ),
           ),
@@ -229,16 +198,10 @@ class StartCard extends StatelessWidget {
             ),
           ],
         ),
-        if (pointsOn && !game.earnsHalf) ...[
-          const SizedBox(height: 14),
-          const BonusLadder(),
-        ],
+        if (pointsOn && !game.earnsHalf) ...[const SizedBox(height: 14), const BonusLadder()],
         if (fromDay != null) ...[
           const SizedBox(height: 14),
-          Text(
-            'This puzzle is from $fromDay.',
-            style: TextStyle(color: p.inkSoft, height: 1.4),
-          ),
+          Text('This puzzle is from $fromDay.', style: TextStyle(color: p.inkSoft, height: 1.4)),
         ],
         if (pointsOn && game.earnsHalf) ...[
           const SizedBox(height: 10),
@@ -247,17 +210,13 @@ class StartCard extends StatelessWidget {
             text: 'This puzzle is from an earlier day, so it earns half points. Full points are for solving on the day it comes out.',
           ),
         ],
-        if (canShareWin(game)) ...[
-          const SizedBox(height: 12),
-          ShareWinButton(game: game),
-        ],
+        if (canShareWin(game)) ...[const SizedBox(height: 12), ShareWinButton(game: game)],
         if (game.earnsHalf || game.playedBefore) ...[
           const SizedBox(height: 4),
           Center(
             child: TextButton.icon(
               onPressed: () async {
-                if (await confirmShowAnswers(context))
-                  unawaited(game.showAnswers());
+                if (await confirmShowAnswers(context)) unawaited(game.showAnswers());
               },
               icon: const Icon(Icons.visibility_outlined),
               label: Text('Just show me the answers', style: t.labelLarge),
@@ -272,12 +231,7 @@ class StartCard extends StatelessWidget {
 /// One number in the lobby's stats row: an icon in its colour, the value big,
 /// what it is small.
 class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.icon,
-    required this.color,
-    required this.value,
-    required this.label,
-  });
+  const _StatTile({required this.icon, required this.color, required this.value, required this.label});
   final IconData icon;
   final Color color;
   final String value;
@@ -292,23 +246,14 @@ class _StatTile extends StatelessWidget {
         color: p.card,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: p.rule),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.12),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 4))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(10),
-            ),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
             child: Icon(icon, size: 20, color: color),
           ),
           const SizedBox(height: 8),
@@ -317,12 +262,7 @@ class _StatTile extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               value,
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: p.ink,
-                height: 1.1,
-              ),
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: p.ink, height: 1.1),
             ),
           ),
           Text(
@@ -342,12 +282,7 @@ class _StatTile extends StatelessWidget {
 class BonusLadder extends StatelessWidget {
   const BonusLadder({super.key});
 
-  static const _colors = [
-    Color(0xFFFF5A5F),
-    Color(0xFFFF8A3D),
-    Color(0xFFF5B82E),
-    Color(0xFF8BC34A),
-  ];
+  static const _colors = [Color(0xFFFF5A5F), Color(0xFFFF8A3D), Color(0xFFF5B82E), Color(0xFF8BC34A)];
 
   @override
   Widget build(BuildContext context) {
@@ -364,25 +299,14 @@ class BonusLadder extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.bolt_rounded,
-                size: 20,
-                color: Color(0xFFFF8A3D),
-              ),
+              const Icon(Icons.bolt_rounded, size: 20, color: Color(0xFFFF8A3D)),
               const SizedBox(width: 4),
               Text(
                 'Speed bonus',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: p.ink,
-                  fontSize: 15,
-                ),
+                style: TextStyle(fontWeight: FontWeight.w800, color: p.ink, fontSize: 15),
               ),
               const Spacer(),
-              Text(
-                'finish faster, score more',
-                style: TextStyle(fontSize: 12.5, color: p.inkSoft),
-              ),
+              Text('finish faster, score more', style: TextStyle(fontSize: 12.5, color: p.inkSoft)),
             ],
           ),
           const SizedBox(height: 10),
@@ -395,10 +319,7 @@ class BonusLadder extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [
-                          _colors[i],
-                          _colors[i].withValues(alpha: 0.78),
-                        ],
+                        colors: [_colors[i], _colors[i].withValues(alpha: 0.78)],
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                       ),
@@ -408,19 +329,11 @@ class BonusLadder extends StatelessWidget {
                       children: [
                         Text(
                           '${x}x',
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                          ),
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white),
                         ),
                         Text(
                           '≤ ${shortClock(limit)}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
                         ),
                       ],
                     ),
@@ -441,8 +354,7 @@ String teaserLine(Puzzle puzzle) => switch (puzzle.slotKind) {
   Slot.morning => 'This morning’s cartoon is hiding a pun. Can you crack it?',
   Slot.evening => 'This afternoon’s cartoon is hiding a pun. Can you crack it?',
   Slot.night => 'Tonight’s cartoon is hiding a pun. Can you crack it?',
-  Slot.sunday =>
-    'Sunday’s Mega BluJem: six words and a bigger riddle. Can you crack it?',
+  Slot.sunday => 'Sunday’s Mega BluJem: six words and a bigger riddle. Can you crack it?',
 };
 
 /// The lobby's hero: the slot's sky — sunrise, afternoon sun, night stars,
@@ -481,18 +393,8 @@ class StartArt extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(
-          colors: colors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: colors[1].withValues(alpha: 0.35),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+        boxShadow: [BoxShadow(color: colors[1].withValues(alpha: 0.35), blurRadius: 24, offset: const Offset(0, 10))],
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -509,21 +411,9 @@ class StartArt extends StatelessWidget {
           ])
             Align(
               alignment: Alignment(x * 2 - 1, y * 2 - 1),
-              child: Icon(
-                Icons.star_rounded,
-                size: size + 4,
-                color: Colors.white.withValues(alpha: 0.45),
-              ),
+              child: Icon(Icons.star_rounded, size: size + 4, color: Colors.white.withValues(alpha: 0.45)),
             ),
-          Positioned(
-            right: -18,
-            top: -18,
-            child: Icon(
-              icon,
-              size: 120,
-              color: Colors.white.withValues(alpha: 0.18),
-            ),
-          ),
+          Positioned(right: -18, top: -18, child: Icon(icon, size: 120, color: Colors.white.withValues(alpha: 0.18))),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
             child: Column(
@@ -542,24 +432,14 @@ class StartArt extends StatelessWidget {
                     fontSize: 28,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
-                    shadows: [
-                      Shadow(
-                        color: Color(0x55000000),
-                        blurRadius: 8,
-                        offset: Offset(0, 2),
-                      ),
-                    ],
+                    shadows: [Shadow(color: Color(0x55000000), blurRadius: 8, offset: Offset(0, 2))],
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   teaserLine(puzzle),
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    height: 1.35,
-                    color: Colors.white.withValues(alpha: 0.92),
-                  ),
+                  style: TextStyle(fontSize: 15.5, height: 1.35, color: Colors.white.withValues(alpha: 0.92)),
                 ),
               ],
             ),
@@ -587,18 +467,10 @@ class _Pill extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (icon != null) ...[
-          Icon(icon, size: 16, color: Colors.white),
-          const SizedBox(width: 6),
-        ],
+        if (icon != null) ...[Icon(icon, size: 16, color: Colors.white), const SizedBox(width: 6)],
         Text(
           text,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
-            fontSize: 12.5,
-            letterSpacing: 1.2,
-          ),
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.2),
         ),
       ],
     ),
@@ -615,12 +487,8 @@ class BouncingTiles extends StatefulWidget {
   State<BouncingTiles> createState() => _BouncingTilesState();
 }
 
-class _BouncingTilesState extends State<BouncingTiles>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _wave = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2400),
-  );
+class _BouncingTilesState extends State<BouncingTiles> with SingleTickerProviderStateMixin {
+  late final AnimationController _wave = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
 
   @override
   void initState() {
@@ -693,38 +561,25 @@ class _GoldTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(size * 0.2),
       boxShadow: [
         const BoxShadow(color: Color(0xFFB8952A), offset: Offset(0, 4)),
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.25),
-          blurRadius: 8,
-          offset: const Offset(0, 6),
-        ),
+        BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 6)),
       ],
     ),
     child: Text(
       letter,
-      style: TextStyle(
-        fontSize: size * 0.56,
-        fontWeight: FontWeight.w900,
-        color: const Color(0xFF3A2A05),
-      ),
+      style: TextStyle(fontSize: size * 0.56, fontWeight: FontWeight.w900, color: const Color(0xFF3A2A05)),
     ),
   );
 }
 
 /// How to play, with the points rule, in a sheet: opened from the help
 /// button at the top of the game screen.
-Future<void> showHowToPlay(
-  BuildContext context, {
-  required bool pointsOn,
-}) => showModalBottomSheet<void>(
+Future<void> showHowToPlay(BuildContext context, {required bool pointsOn}) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
   builder: (sheet) => SafeArea(
     child: ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(sheet).height * 0.85,
-      ),
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.85),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         child: Column(
@@ -816,10 +671,7 @@ class _Step extends StatelessWidget {
           decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle),
           child: Text(
             '$number',
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF1C1B19),
-            ),
+            style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1C1B19)),
           ),
         ),
         const SizedBox(width: 12),
@@ -841,8 +693,7 @@ class StartBar extends StatefulWidget {
   State<StartBar> createState() => _StartBarState();
 }
 
-class _StartBarState extends State<StartBar>
-    with SingleTickerProviderStateMixin {
+class _StartBarState extends State<StartBar> with SingleTickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1400),
@@ -852,8 +703,7 @@ class _StartBarState extends State<StartBar>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !MediaQuery.of(context).disableAnimations)
-        _pulse.repeat(reverse: true);
+      if (mounted && !MediaQuery.of(context).disableAnimations) _pulse.repeat(reverse: true);
     });
   }
 
@@ -885,8 +735,7 @@ class _StartBarState extends State<StartBar>
                   borderRadius: BorderRadius.circular(30),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFFFFB300)
-                          .withValues(alpha: 0.25 + 0.3 * t),
+                      color: const Color(0xFFFFB300).withValues(alpha: 0.25 + 0.3 * t),
                       blurRadius: 14 + 12 * t,
                       offset: const Offset(0, 4),
                     ),
@@ -902,18 +751,12 @@ class _StartBarState extends State<StartBar>
             child: FilledButton.icon(
               onPressed: game.start,
               icon: const Icon(Icons.play_arrow_rounded, size: 28),
-              label: Text(
-                game.playedBefore ? 'Play Again (No Points)' : "Let's Play!",
-              ),
+              label: Text(game.playedBefore ? 'Play Again (No Points)' : "Let's Play!"),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(60),
                 backgroundColor: const Color(0xFFFFC72C),
                 foregroundColor: const Color(0xFF1C1B19),
-                textStyle: const TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.3,
-                ),
+                textStyle: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, letterSpacing: 0.3),
               ),
             ),
           ),
@@ -929,18 +772,10 @@ Future<bool> confirmShowAnswers(BuildContext context) async =>
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Show the answers?'),
-        content: const Text(
-          'Every word and the final answer are filled in. This puzzle then earns no points.',
-        ),
+        content: const Text('Every word and the final answer are filled in. This puzzle then earns no points.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('Keep playing'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Show answers'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep playing')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Show answers')),
         ],
       ),
     ) ==
@@ -959,10 +794,7 @@ class _Rule extends StatelessWidget {
       children: [
         Container(
           padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: p.sunken,
-            borderRadius: BorderRadius.circular(10),
-          ),
+          decoration: BoxDecoration(color: p.sunken, borderRadius: BorderRadius.circular(10)),
           child: Icon(icon, size: 18, color: p.ink),
         ),
         const SizedBox(width: 12),
@@ -987,25 +819,16 @@ Future<void> showCompletionSheet(
     children: [
       ListenableBuilder(
         listenable: game,
-        builder: (context, _) => _CompletionBody(
-          game: game,
-          streak: streak,
-          onLeaderboard: onLeaderboard,
-        ),
+        builder: (context, _) => _CompletionBody(game: game, streak: streak, onLeaderboard: onLeaderboard),
       ),
       // A last shower of confetti over the results of a puzzle cracked.
-      if (!game.board.finalRow.revealed)
-        const Positioned.fill(child: ConfettiBurst(cannons: false)),
+      if (!game.board.finalRow.revealed) const Positioned.fill(child: ConfettiBurst(cannons: false)),
     ],
   ),
 );
 
 class _CompletionBody extends StatelessWidget {
-  const _CompletionBody({
-    required this.game,
-    required this.streak,
-    required this.onLeaderboard,
-  });
+  const _CompletionBody({required this.game, required this.streak, required this.onLeaderboard});
   final GameController game;
   final int streak;
   final VoidCallback onLeaderboard;
@@ -1026,9 +849,7 @@ class _CompletionBody extends StatelessWidget {
             StarPop(
               color: p.accent,
               child: Icon(
-                game.board.finalRow.revealed
-                    ? Icons.visibility_rounded
-                    : Icons.emoji_events_rounded,
+                game.board.finalRow.revealed ? Icons.visibility_rounded : Icons.emoji_events_rounded,
                 size: 56,
                 color: p.accent,
               ),
@@ -1062,19 +883,13 @@ class _CompletionBody extends StatelessWidget {
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: p.sunken,
-                  borderRadius: BorderRadius.circular(14),
-                ),
+                decoration: BoxDecoration(color: p.sunken, borderRadius: BorderRadius.circular(14)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Why it works', style: t.titleSmall),
                     const SizedBox(height: 4),
-                    Text(
-                      puzzle.finalExplanation,
-                      style: TextStyle(color: p.inkSoft, height: 1.4),
-                    ),
+                    Text(puzzle.finalExplanation, style: TextStyle(color: p.inkSoft, height: 1.4)),
                   ],
                 ),
               ),
@@ -1084,17 +899,10 @@ class _CompletionBody extends StatelessWidget {
               delay: const Duration(milliseconds: 350),
               child: Row(
                 children: [
-                  _Stat(
-                    label: 'Time',
-                    value: game.timedOut
-                        ? 'N/A'
-                        : clock(game.elapsedAtCompletion ?? 0),
-                  ),
+                  _Stat(label: 'Time', value: game.timedOut ? 'N/A' : clock(game.elapsedAtCompletion ?? 0)),
                   _Stat(
                     label: 'Points',
-                    value: score != null
-                        ? '+${score.totalPoints}'
-                        : (game.scoring ? '…' : '–'),
+                    value: score != null ? '+${score.totalPoints}' : (game.scoring ? '…' : '–'),
                     count: score?.totalPoints,
                   ),
                 ],
@@ -1115,9 +923,7 @@ class _CompletionBody extends StatelessWidget {
             if (streak > 0 && !game.answersShown) ...[
               const SizedBox(height: 12),
               Text(
-                streak == 1
-                    ? '🔥 Streak started.'
-                    : '🔥 That makes $streak days in a row.',
+                streak == 1 ? '🔥 Streak started.' : '🔥 That makes $streak days in a row.',
                 textAlign: TextAlign.center,
                 style: t.titleMedium,
               ),
@@ -1140,10 +946,7 @@ class _CompletionBody extends StatelessWidget {
                 style: TextStyle(color: p.inkSoft),
               ),
             const SizedBox(height: 20),
-            if (canShareWin(game)) ...[
-              ShareWinButton(game: game),
-              const SizedBox(height: 12),
-            ],
+            if (canShareWin(game)) ...[ShareWinButton(game: game), const SizedBox(height: 12)],
             Chunky(
               lip: const Color(0xFFC99A00),
               // Full width: without it the yellow face shrinks to its label
@@ -1161,10 +964,7 @@ class _CompletionBody extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Done'),
-            ),
+            OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
           ],
         ),
       ),
@@ -1187,18 +987,11 @@ class _Stat extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 4),
         padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: p.sunken,
-          borderRadius: BorderRadius.circular(14),
-        ),
+        decoration: BoxDecoration(color: p.sunken, borderRadius: BorderRadius.circular(14)),
         child: Column(
           children: [
             if (count != null && count! > 0)
-              CountUp(
-                value: count!,
-                prefix: '+',
-                style: Theme.of(context).textTheme.titleLarge,
-              )
+              CountUp(value: count!, prefix: '+', style: Theme.of(context).textTheme.titleLarge)
             else
               Text(value, style: Theme.of(context).textTheme.titleLarge),
             Text(label, style: TextStyle(color: p.inkSoft, fontSize: 13)),
@@ -1220,19 +1013,9 @@ class _Breakdown extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontWeight: strong ? FontWeight.w700 : FontWeight.w400,
-            ),
-          ),
+          Text(label, style: TextStyle(fontWeight: strong ? FontWeight.w700 : FontWeight.w400)),
           const Spacer(),
-          Text(
-            '$points',
-            style: TextStyle(
-              fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
+          Text('$points', style: TextStyle(fontWeight: strong ? FontWeight.w700 : FontWeight.w500)),
         ],
       ),
     );
@@ -1247,29 +1030,19 @@ class _Breakdown extends StatelessWidget {
           line('Words', score.wordPoints),
           line('Final answer', score.finalAnswerPoints),
           if (score.shufflePenalty > 0) line('Shuffles', -score.shufflePenalty),
-          line(
-            score.multiplier > 1 ? 'Speed ×${score.multiplier}' : 'Time bonus',
-            score.timeBonus,
-          ),
-          if (score.latePenalty > 0)
-            line('Half points — solved after its day', -score.latePenalty),
+          line(score.multiplier > 1 ? 'Speed ×${score.multiplier}' : 'Time bonus', score.timeBonus),
+          if (score.latePenalty > 0) line('Half points — solved after its day', -score.latePenalty),
           const Divider(height: 16),
           line('Total', score.totalPoints, strong: true),
           if (score.alreadyScored)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'Already scored — replays earn no new points.',
-                style: TextStyle(color: p.inkSoft),
-              ),
+              child: Text('Already scored — replays earn no new points.', style: TextStyle(color: p.inkSoft)),
             ),
           if (score.rank != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'Current rank: #${score.rank}',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
+              child: Text('Current rank: #${score.rank}', style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
         ],
       ),
@@ -1299,21 +1072,14 @@ class PerfectBadge extends StatelessWidget {
             StarPop(
               color: p.accent,
               size: 32,
-              child: Icon(
-                Icons.emoji_events_rounded,
-                color: p.accent,
-                size: 32,
-              ),
+              child: Icon(Icons.emoji_events_rounded, color: p.accent, size: 32),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Perfect Champion!',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  Text('Perfect Champion!', style: Theme.of(context).textTheme.titleMedium),
                   Text(
                     'Words first, no peeking, no shuffles, no hints, inside the time.',
                     style: TextStyle(color: p.inkSoft, fontSize: 13),
