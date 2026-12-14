@@ -55,3 +55,26 @@ test('sends the body on and pipes the answer back, status and all', async () => 
 	assert.equal(out.status, 201);
 	assert.equal(Buffer.concat(out.chunks).toString(), '{"ok":true}');
 });
+
+test('a redirect keeps its Location, so the APK download still reaches the file', async () => {
+	const server = http.createServer((req, res) => {
+		res.writeHead(302, { Location: 'https://files.example/BluJem.apk?sig=1' });
+		res.end();
+	});
+	await new Promise((r) => server.listen(0, r));
+	process.env.FORWARD_TO = `http://127.0.0.1:${server.address().port}`;
+	const req = Object.assign(Readable.from([]), { method: 'GET', url: '/server/blujem_daily/execute/download-apk', headers: {} });
+	const out = { chunks: [] };
+	const done = new Promise((resolve) => {
+		out.writeHead = (status, headers) => { out.status = status; out.headers = headers; };
+		out.write = () => true;
+		out.end = () => resolve();
+		out.on = () => out; out.once = () => out; out.emit = () => true; out.removeListener = () => out;
+	});
+	assert.equal(await forward(req, out, 'blujem_daily'), true);
+	await done;
+	server.close();
+	delete process.env.FORWARD_TO;
+	assert.equal(out.status, 302);
+	assert.equal(out.headers.Location, 'https://files.example/BluJem.apk?sig=1');
+});

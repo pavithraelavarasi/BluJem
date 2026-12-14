@@ -63,6 +63,10 @@ async function forward(req, res, fn, body) {
 	const headers = { 'Content-Type': reply.headers.get('content-type') || 'application/octet-stream' };
 	const cache = reply.headers.get('cache-control');
 	if (cache) headers['Cache-Control'] = cache;
+	// A redirect (the APK download sends the phone to a signed link) is useless
+	// without where to go: Chrome shows ERR_INVALID_RESPONSE.
+	const where = reply.headers.get('location');
+	if (where) headers.Location = where;
 	res.writeHead(reply.status, headers);
 	if (reply.body) Readable.fromWeb(reply.body).pipe(res);
 	else res.end();
