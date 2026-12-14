@@ -15,9 +15,13 @@ String praiseFor(int n) => const ['Nice!', 'Great!', 'Super!', 'Brilliant!', 'Am
 /// A word of praise that slams in, holds for a moment, then floats up and
 /// fades. Give it a new key to play it again.
 class PraiseBanner extends StatefulWidget {
-  const PraiseBanner({super.key, required this.text, required this.color, this.big = false});
+  const PraiseBanner({super.key, required this.text, required this.color, this.big = false, this.small = false});
   final String text;
   final Color color;
+
+  /// Smaller and quicker, to sit on the word just solved without covering the
+  /// next one.
+  final bool small;
 
   /// The puzzle's own finish: larger, from further out, held a little longer.
   final bool big;
@@ -29,7 +33,7 @@ class PraiseBanner extends StatefulWidget {
 class _PraiseBannerState extends State<PraiseBanner> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: Duration(milliseconds: widget.big ? 1700 : 1250),
+    duration: Duration(milliseconds: widget.big ? 1700 : (widget.small ? 900 : 1250)),
   )..forward();
 
   @override
@@ -41,7 +45,7 @@ class _PraiseBannerState extends State<PraiseBanner> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     if (reduceMotion(context)) return const SizedBox.shrink();
-    final size = widget.big ? 50.0 : 40.0;
+    final size = widget.big ? 50.0 : (widget.small ? 28.0 : 40.0);
     final edge = Color.lerp(widget.color, Colors.black, 0.45)!;
     final word = Stack(
       children: [
@@ -96,7 +100,7 @@ class _PraiseBannerState extends State<PraiseBanner> with SingleTickerProviderSt
             scale = 1 - 0.08 * k;
             turn = 0;
             opacity = 1 - k;
-            rise = -28 * k;
+            rise = (widget.small ? -10 : -28) * k;
           }
           return Opacity(
             opacity: opacity.clamp(0.0, 1.0),

@@ -59,12 +59,31 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   int _solvedWords = 0;
 
   /// The praise showing now: "Nice!", "Great!"… or "Cracked it!" at the end.
-  ({String text, Color color, bool big, int tick})? _praise;
+  /// [at] is where it pops up: over the word just solved, so no other word is
+  /// covered while the clock runs (null: the middle, for the finish).
+  ({String text, Color color, bool big, int tick, Offset? at})? _praise;
 
-  void _cheer(String text, Color color, {bool big = false}) {
+  /// Which words were solved before the last change, and where each word's row
+  /// is on screen, to find the one just solved.
+  Set<int> _solvedIds = {};
+  final Map<int, GlobalKey> _rowKeys = {};
+  final GlobalKey _bodyKey = GlobalKey();
+
+  /// The middle of word [id]'s row, in the play area's own coordinates.
+  Offset? _rowCentre(int id) {
+    final row = _rowKeys[id]?.currentContext?.findRenderObject();
+    final body = _bodyKey.currentContext?.findRenderObject();
+    if (row is! RenderBox || body is! RenderBox || !row.attached || !body.attached) return null;
+    final centre = row.localToGlobal(row.size.center(Offset.zero));
+    final at = body.globalToLocal(centre);
+    // A row scrolled out of sight has nowhere to pop up.
+    return at.dy < 0 || at.dy > body.size.height ? null : at;
+  }
+
+  void _cheer(String text, Color color, {bool big = false, Offset? at}) {
     if (!mounted) return;
     final tick = (_praise?.tick ?? 0) + 1;
-    setState(() => _praise = (text: text, color: color, big: big, tick: tick));
+    setState(() => _praise = (text: text, color: color, big: big, tick: tick, at: at));
     Future.delayed(Duration(milliseconds: big ? 1800 : 1350), () {
       if (mounted && _praise?.tick == tick) setState(() => _praise = null);
     });
@@ -96,6 +115,12 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     _congratulated = game.completed;
     _finalReady = _isFinalReady;
     _solvedWords = game.started ? game.board.words.where((w) => w.solved).length : 0;
+    _solvedIds = game.started
+        ? {
+            for (final w in game.board.words)
+              if (w.solved) w.id,
+          }
+        : {};
     _onGame();
   }
 
@@ -163,13 +188,20 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     if (!game.started) {
       _congratulated = _celebrate = false;
       _solvedWords = 0;
+      _solvedIds = {};
     } else {
-      final solved = game.board.words.where((w) => w.solved).length;
+      final solvedNow = {
+        for (final w in game.board.words)
+          if (w.solved) w.id,
+      };
+      final solved = solvedNow.length;
       if (solved > _solvedWords && !game.answersShown && !game.completed) {
         final p = context.palette;
-        _cheer(praiseFor(solved), p.rowColor(solved - 1));
+        final fresh = solvedNow.difference(_solvedIds);
+        _cheer(praiseFor(solved), p.rowColor(solved - 1), at: fresh.isEmpty ? null : _rowCentre(fresh.first));
       }
       _solvedWords = solved;
+      _solvedIds = solvedNow;
     }
     final ready = _isFinalReady;
     if (ready && !_finalReady) {
@@ -365,21 +397,39 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
             top: false,
             child: playing
                 ? Stack(
+                    key: _bodyKey,
                     children: [
                       _board(context),
                       if (_celebrate) const Positioned.fill(child: ConfettiBurst()),
                       if (_praise case final praise?)
-                        Positioned.fill(
-                          child: Align(
-                            alignment: const Alignment(0, -0.3),
-                            child: PraiseBanner(
-                              key: ValueKey(praise.tick),
-                              text: praise.text,
-                              color: praise.color,
-                              big: praise.big,
+                        if (praise.at case final at?)
+                          // Over the word just solved, small, so the next
+                          // word stays in sight and the clock keeps its value.
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: at.dy - 20,
+                            child: Center(
+                              child: PraiseBanner(
+                                key: ValueKey(praise.tick),
+                                text: praise.text,
+                                color: praise.color,
+                                small: true,
+                              ),
+                            ),
+                          )
+                        else
+                          Positioned.fill(
+                            child: Align(
+                              alignment: const Alignment(0, -0.3),
+                              child: PraiseBanner(
+                                key: ValueKey(praise.tick),
+                                text: praise.text,
+                                color: praise.color,
+                                big: praise.big,
+                              ),
                             ),
                           ),
-                        ),
                     ],
                   )
                 : _beforeStart(context),
@@ -667,22 +717,25 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (var i = 0; i < board.words.length; i++)
-                  _WordRow(
-                    number: i + 1,
-                    row: board.words[i],
-                    color: p.rowColor(i),
-                    active: board.words[i].id == active,
-                    sizeFor: longest,
-                    shuffleTick: _shuffleTick,
-                    formed: board.formedIn(board.words[i].id),
-                    hintTile: game.lastHint?.rowId == board.words[i].id ? game.lastHint!.tile : null,
-                    hintTick: game.lastHint?.rowId == board.words[i].id ? game.lastHint!.tick : 0,
-                    enabled: !game.completed,
-                    onTap: (x) => _act(board.words[i].id, () => game.tapLetter(board.words[i].id, x)),
-                    onDrag: (a, b) => _act(board.words[i].id, () => game.dragLetter(board.words[i].id, a, b)),
-                    onFocus: () => _focusRow(board.words[i].id),
-                    onFixed: _fixedLetter,
-                    onMeaning: () => _showMeaning(board.words[i].letters),
+                  KeyedSubtree(
+                    key: _rowKeys.putIfAbsent(board.words[i].id, GlobalKey.new),
+                    child: _WordRow(
+                      number: i + 1,
+                      row: board.words[i],
+                      color: p.rowColor(i),
+                      active: board.words[i].id == active,
+                      sizeFor: longest,
+                      shuffleTick: _shuffleTick,
+                      formed: board.formedIn(board.words[i].id),
+                      hintTile: game.lastHint?.rowId == board.words[i].id ? game.lastHint!.tile : null,
+                      hintTick: game.lastHint?.rowId == board.words[i].id ? game.lastHint!.tick : 0,
+                      enabled: !game.completed,
+                      onTap: (x) => _act(board.words[i].id, () => game.tapLetter(board.words[i].id, x)),
+                      onDrag: (a, b) => _act(board.words[i].id, () => game.dragLetter(board.words[i].id, a, b)),
+                      onFocus: () => _focusRow(board.words[i].id),
+                      onFixed: _fixedLetter,
+                      onMeaning: () => _showMeaning(board.words[i].letters),
+                    ),
                   ),
               ],
             ),
