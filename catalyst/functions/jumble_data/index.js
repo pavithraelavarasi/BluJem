@@ -1208,6 +1208,20 @@ async function adminPlayers(app, caller, res) {
 }
 
 /**
+ * How many players have solved one published puzzle, for the "N players
+ * solved this" line in the app. Just a number: no names, no ids.
+ */
+async function puzzleSolves(app, caller, body, res) {
+	const puzzleId = String(body.puzzleId || '').trim();
+	if (!puzzleId) return sendJson(res, 400, { error: 'puzzleId is required.' });
+	if (!(await publishedPuzzle(app, puzzleId))) return sendJson(res, 404, { error: 'That puzzle is not out yet.' });
+	const rows = await zcql(app, `SELECT COUNT(ROWID) FROM ${COMPLETIONS} WHERE PuzzleId = '${quote(puzzleId)}'`);
+	const row = rows[0] && rows[0][COMPLETIONS];
+	const count = row ? Number(Object.values(row)[0] || 0) : 0;
+	return sendJson(res, 200, { count });
+}
+
+/**
  * How many players have solved each puzzle, as { puzzleId: count }, for the
  * admin's calendar. Admins only.
  */
@@ -1285,6 +1299,7 @@ module.exports = async (req, res) => {
 			case 'puzzles/sheet': return await streamSheet(app, caller, body, res);
 			case 'admin/players': return await adminPlayers(app, caller, res);
 			case 'admin/solves': return await adminSolves(app, caller, res);
+			case 'puzzles/solves': return await puzzleSolves(app, caller, body, res);
 			case 'admin/migrate-slots': return await migrateSlots(app, caller, res);
 			case 'completions/list': return await listCompletions(app, caller, res);
 			case 'completions/record': return await recordCompletion(app, caller, body, res);

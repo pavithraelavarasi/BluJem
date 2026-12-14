@@ -83,6 +83,14 @@ class ScoreRepository {
     );
   }
 
+  /// How many players have solved [puzzleId], or null when it is not known
+  /// (offline, signed out, or not a published puzzle).
+  Future<int?> solveCount(String puzzleId) async {
+    if (!available) return null;
+    final reply = await _api.tryPost(JumbleFunction.data, 'puzzles/solves', body: {'puzzleId': puzzleId});
+    return (reply?['count'] as num?)?.toInt();
+  }
+
   Future<ScoreBoard?> leaderboard(ScorePeriod period) async {
     if (!available) return null;
     final reply = await _api.tryPost(JumbleFunction.data, 'scores/leaderboard', body: {'period': period.key});

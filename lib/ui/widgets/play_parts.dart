@@ -198,6 +198,8 @@ class StartCard extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 10),
+        SolvedBy(game: game),
         if (pointsOn && !game.earnsHalf) ...[const SizedBox(height: 14), const BonusLadder()],
         if (fromDay != null) ...[
           const SizedBox(height: 14),
@@ -223,6 +225,59 @@ class StartCard extends StatelessWidget {
             ),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// "412 players have solved this one": how many people have cracked this
+/// puzzle. Shows nothing until the server answers, or when it cannot (offline,
+/// signed out). [afterSolve] words it for the win sheet and leaves it out while
+/// nobody has solved it.
+class SolvedBy extends StatefulWidget {
+  const SolvedBy({super.key, required this.game, this.afterSolve = false});
+  final GameController game;
+  final bool afterSolve;
+
+  @override
+  State<SolvedBy> createState() => _SolvedByState();
+}
+
+class _SolvedByState extends State<SolvedBy> {
+  int? _count;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    // On the win sheet, give the player's own finish a moment to be recorded,
+    // so the number includes them.
+    if (widget.afterSolve) await Future<void>.delayed(const Duration(milliseconds: 1500));
+    if (!mounted) return;
+    final n = await widget.game.scores.solveCount(widget.game.puzzle.id);
+    if (mounted && n != null) setState(() => _count = n);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = _count;
+    if (n == null || (widget.afterSolve && n == 0)) return const SizedBox.shrink();
+    final text = widget.afterSolve
+        ? (n == 1 ? '1 player has solved this puzzle' : '$n players have solved this puzzle')
+        : n == 0
+        ? 'Be the first to solve this one!'
+        : (n == 1 ? '1 player has solved this one' : '$n players have solved this one');
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.groups_rounded, size: 18, color: context.palette.inkSoft),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(text, style: TextStyle(color: context.palette.inkSoft, fontWeight: FontWeight.w600)),
+        ),
       ],
     );
   }
@@ -908,6 +963,8 @@ class _CompletionBody extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 8),
+            SolvedBy(game: game, afterSolve: true),
             if (game.cartoonPeeked && !game.timedOut) ...[
               const SizedBox(height: 6),
               Text(
