@@ -82,6 +82,10 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
 
   void _cheer(String text, Color color, {bool big = false, Offset? at}) {
     if (!mounted) return;
+    // A word's praise never goes in the middle, where it could hide a word:
+    // if its row is out of sight (a small screen that scrolls), it shows up in
+    // the strip at the very top, above the words.
+    if (!big && at == null) at = const Offset(0, 28);
     final tick = (_praise?.tick ?? 0) + 1;
     setState(() => _praise = (text: text, color: color, big: big, tick: tick, at: at));
     Future.delayed(Duration(milliseconds: big ? 1800 : 1350), () {
