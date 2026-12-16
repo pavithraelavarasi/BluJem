@@ -142,7 +142,7 @@ Future<void> shareWin(BuildContext context, GameController game) async {
       ShareParams(
         files: [XFile(file.path, mimeType: 'image/png')],
         text: '${winMessage(quip: puzzle.quip)}\n\n$shareLinks',
-        subject: 'I solved BluJem',
+        subject: 'I collected a BluJem',
         sharePositionOrigin: origin,
       ),
     );
@@ -167,13 +167,13 @@ String sharedName(Account? account) {
   return '';
 }
 
-/// The message sent with the card: "I solved BluJem!" plus the puzzle's quip.
+/// The message sent with the card: "I collected a BluJem!" plus the puzzle's quip.
 /// The time is already on the picture, so it is not repeated; with no quip
 /// there is a friendly invitation instead. No "today", since a friend may be
 /// in another time zone or read it later.
 String winMessage({String quip = ''}) => quip.trim().isEmpty
-    ? 'I solved BluJem! Can you solve it too?'
-    : 'I solved BluJem! ${quip.trim()}';
+    ? 'I collected a BluJem! Can you solve it too?'
+    : 'I collected a BluJem! ${quip.trim()}';
 
 /// Draws the card that invites friends to BluJem itself — no puzzle on it —
 /// and opens the share sheet with it. [stats] adds this player's streak and

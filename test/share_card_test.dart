@@ -45,9 +45,9 @@ void main() {
   test('the message carries the quip, not the time', () {
     expect(
       winMessage(quip: ' Fore! Can you crack it? '),
-      'I solved BluJem! Fore! Can you crack it?',
+      'I collected a BluJem! Fore! Can you crack it?',
     );
-    expect(winMessage(), 'I solved BluJem! Can you solve it too?');
+    expect(winMessage(), 'I collected a BluJem! Can you solve it too?');
     for (final m in [winMessage(quip: 'Fore!'), winMessage()]) {
       expect(m.toLowerCase(), isNot(contains('jumble')));
       expect(m.toLowerCase(), isNot(contains('today')));
