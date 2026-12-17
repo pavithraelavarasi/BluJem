@@ -32,3 +32,14 @@ test('rows are matched again on a second copy by their natural key', () => {
 	assert.equal(NATURAL.Users({ OldId: '9' }), '9');
 	assert.equal(createdMillis('nonsense'), null);
 });
+
+test('copying Development to Production keeps every earlier id, in a list, and the join date', () => {
+	process.env.MIGRATE_PROMOTE = 'true';
+	const first = { ROWID: '24770000003799001', OldId: '90527000000099001', JoinedAt: 1790000000000, Email: 'a@b.c', CREATEDTIME: '2026-12-05 22:00:00:000' };
+	assert.deepEqual(copyOf('Users', first), { OldId: '90527000000099001|24770000003799001', JoinedAt: 1790000000000, Email: 'a@b.c' });
+	// A player who joined after the first move has only the Development id.
+	assert.deepEqual(copyOf('Users', { ROWID: '24770000003799002', Email: 'd@e.f' }), { OldId: '24770000003799002', Email: 'd@e.f' });
+	// The player is recognised again on a second copy by the last id.
+	assert.equal(NATURAL.Users(copyOf('Users', first)), '24770000003799001');
+	delete process.env.MIGRATE_PROMOTE;
+});

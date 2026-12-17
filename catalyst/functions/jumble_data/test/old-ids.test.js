@@ -58,3 +58,28 @@ test('a quote in an id cannot break out of the query', async () => {
 	assert.match(seen[0], /OldId = '1'' OR ''1''=''1'/);
 	delete process.env.OLD_ID_LOOKUP;
 });
+
+test('an id is found anywhere in a player\'s list of earlier ids', async () => {
+	process.env.OLD_ID_LOOKUP = 'true';
+	oldIds._known.clear();
+	const seen = [];
+	await oldIds.adoptOldId(fakeApp({}, seen), { id: '24770000003799001' });
+	assert.match(seen[0], /OldId = '24770000003799001' OR OldId LIKE '24770000003799001\|%' OR OldId LIKE '%\|24770000003799001'/);
+	delete process.env.OLD_ID_LOOKUP;
+});
+
+test('in Production (TOKEN_IDV=3) a token signed in Development is moved, and a Production one is left alone', async () => {
+	process.env.TOKEN_IDV = '3';
+	process.env.OLD_ID_LOOKUP = 'true';
+	delete require.cache[require.resolve('../lib/old-ids')];
+	const prod = require('../lib/old-ids');
+	assert.equal(prod.ID_VERSION, 3);
+	const app = fakeApp({ '24770000003799001': '24770000004100001' });
+	const moved = await prod.adoptOldId(app, { id: '24770000003799001', idv: 2 });
+	assert.deepEqual(moved, { id: '24770000004100001', idv: 3 });
+	const mine = { id: '24770000004100001', idv: 3 };
+	assert.equal(await prod.adoptOldId(app, mine), mine);
+	delete process.env.TOKEN_IDV;
+	delete process.env.OLD_ID_LOOKUP;
+	delete require.cache[require.resolve('../lib/old-ids')];
+});

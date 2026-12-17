@@ -25,12 +25,23 @@ const OBJECT_PAGE = 15;
 
 /** How a row in each table is recognised again on a second copy. */
 const NATURAL = {
-	Users: (r) => String(r.OldId),
+	Users: (r) => (promoting() ? idsIn(r.OldId).pop() : String(r.OldId)),
 	Puzzles: (r) => String(r.PuzzleId),
 	PuzzleCompletions: (r) => `${r.UserId}|${r.PuzzleId}`,
 	PuzzleScores: (r) => `${r.UserId}|${r.PuzzleId}`,
 	UserScores: (r) => String(r.UserId)
 };
+
+/**
+ * Copying Development to Production (MIGRATE_PROMOTE is "true" on the target):
+ * a player's id changes again, so Users.OldId keeps every earlier id as a
+ * list, "oldOrg|development" (just "development" for a player who joined
+ * after the first move), and any one of them finds the player.
+ */
+const promoting = () => String(process.env.MIGRATE_PROMOTE || '').trim().toLowerCase() === 'true';
+
+/** The earlier ids listed in a Users.OldId. */
+const idsIn = (oldId) => String(oldId || '').split('|').filter(Boolean);
 
 const quote = (value) => String(value).replace(/'/g, "''");
 
@@ -72,6 +83,11 @@ function copyOf(table, row) {
 		out[k] = v;
 	}
 	if (table === 'Users') {
+		if (promoting()) {
+			// Keep the first move's id and the date the player joined; add this id.
+			out.OldId = [...idsIn(row.OldId), String(row.ROWID)].join('|');
+			return out;
+		}
 		out.OldId = String(row.ROWID);
 		const joined = createdMillis(row.CREATEDTIME);
 		if (joined) out.JoinedAt = joined;
@@ -150,20 +166,29 @@ async function all(app, table, query) {
 
 const inList = (values) => [...new Set(values)].map((v) => `'${quote(v)}'`).join(', ');
 
-/** Old player id -> new, for these old ids. */
+/** Old player id -> new, for these old ids (any id in a player's OldId list). */
 async function newIds(app, oldIds) {
 	const map = new Map();
 	if (!oldIds.length) return map;
-	const rows = await all(app, 'Users', `SELECT ROWID, OldId FROM Users WHERE OldId IN (${inList(oldIds)})`);
-	rows.forEach((r) => map.set(String(r.OldId), String(r.ROWID)));
+	const wanted = new Set(oldIds.map(String));
+	const rows = await all(app, 'Users', 'SELECT ROWID, OldId FROM Users');
+	for (const r of rows) {
+		for (const id of idsIn(r.OldId)) if (wanted.has(id)) map.set(id, String(r.ROWID));
+	}
 	return map;
 }
 
 /** This project's rows matching [copies] by their natural key: key -> ROWID. */
 async function existing(app, table, copies) {
 	if (!copies.length) return new Map();
-	const where = table === 'Users' ? `OldId IN (${inList(copies.map((c) => c.OldId))})`
-		: table === 'Puzzles' ? `PuzzleId IN (${inList(copies.map((c) => c.PuzzleId))})`
+	if (table === 'Users') {
+		// By the id the source knows the player by (the last in the list).
+		const rows = await all(app, 'Users', 'SELECT ROWID, OldId FROM Users');
+		const byId = new Map();
+		for (const r of rows) for (const id of idsIn(r.OldId)) byId.set(id, String(r.ROWID));
+		return new Map(copies.map((c) => [NATURAL.Users(c), byId.get(NATURAL.Users(c))]).filter(([, id]) => id));
+	}
+	const where = table === 'Puzzles' ? `PuzzleId IN (${inList(copies.map((c) => c.PuzzleId))})`
 		: `UserId IN (${inList(copies.map((c) => c.UserId))})`;
 	const rows = await all(app, table, `SELECT * FROM ${table} WHERE ${where}`);
 	return new Map(rows.map((r) => [NATURAL[table](r), String(r.ROWID)]));
@@ -257,4 +282,4 @@ async function migrate(app, req, route, body, sendJson, res) {
 	return sendJson(res, 404, { error: `Unknown route: ${route}` });
 }
 
-module.exports = { migrate, copyOf, renamedKey, createdMillis, NATURAL, TABLES };
+module.exports = { migrate, idsIn, copyOf, renamedKey, createdMillis, NATURAL, TABLES };

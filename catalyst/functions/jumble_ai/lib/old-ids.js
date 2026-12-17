@@ -9,14 +9,19 @@
  * new one, so nobody has to sign in again and no score is saved under an id
  * that no longer exists.
  *
- * Tokens signed after the move carry `idv: 2` and are left alone. Nothing
+ * Tokens signed after the move carry `idv: 2` (3 in Production) and are left alone. Nothing
  * happens unless OLD_ID_LOOKUP is "true" (set in the new project only).
  *
  * The same file is kept in jumble_auth/lib, jumble_ai/lib and jumble_data/lib.
  */
 
-/** Marks a token whose id is a ROWID in this project. */
-const ID_VERSION = 2;
+/**
+ * Marks a token whose id is a ROWID in this project. TOKEN_IDV is set in the
+ * Production environment only (to 3): a player's id there is not the one the
+ * Development environment gave, so the tokens signed there (idv 2) are looked
+ * up once, like the ones from before the first move.
+ */
+const ID_VERSION = Number(process.env.TOKEN_IDV) || 2;
 
 const enabled = () => String(process.env.OLD_ID_LOOKUP || '').trim().toLowerCase() === 'true';
 
@@ -31,7 +36,8 @@ async function newIdFor(app, oldId, usersTable = 'Users') {
 	if (!id) return '';
 	if (known.has(id)) return known.get(id);
 	const rows = await app.zcql().executeZCQLQuery(
-		`SELECT ROWID FROM ${usersTable} WHERE OldId = '${quote(id)}'`
+		// OldId may list several earlier ids, "oldOrg|development": any one finds the player.
+		`SELECT ROWID FROM ${usersTable} WHERE OldId = '${quote(id)}' OR OldId LIKE '${quote(id)}|%' OR OldId LIKE '%|${quote(id)}'`
 	);
 	const found = rows.map((r) => r[usersTable]).filter(Boolean)[0];
 	const value = found ? String(found.ROWID) : '';
