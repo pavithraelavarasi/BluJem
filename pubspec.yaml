@@ -53,6 +53,8 @@ dependencies:
   share_plus: ^13.3.1
   qr: ^4.0.1
   no_screenshot: ^2.0.1
+  in_app_update: ^5.0.0
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

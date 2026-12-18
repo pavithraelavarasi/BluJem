@@ -61,9 +61,27 @@ android {
 
     buildTypes {
         release {
-            // Debug keys when the release key is missing, so a fresh clone still builds.
-            signingConfig = signingConfigs.getByName(if (releaseStoreFile != null) "release" else "debug")
+            // Never fall back to the debug key: a bundle signed with it is
+            // useless for the stores and its key is public. Without the
+            // release keystore a release build stops (see the check below).
+            if (releaseStoreFile != null) signingConfig = signingConfigs.getByName("release")
         }
+    }
+
+    // A build for Google Play (BLUJEM_STORE=1, set by tools/build_play.sh) has no
+    // APK installer: Play updates the app itself, and Play does not allow an app
+    // to install packages from elsewhere.
+    if (System.getenv("BLUJEM_STORE") == "1") {
+        sourceSets.getByName("release").manifest.srcFile("src/store/AndroidManifest.xml")
+    }
+}
+
+// A release build needs the real key. Debug builds are unaffected, so a fresh
+// clone still runs.
+gradle.taskGraph.whenReady {
+    val releaseBuild = allTasks.any { it.name.contains("Release", ignoreCase = true) && it.project == project }
+    if (releaseBuild && releaseStoreFile == null) {
+        throw GradleException("RELEASE_STORE_FILE is missing from android/local.properties: refusing to sign a release with the debug key.")
     }
 }
 

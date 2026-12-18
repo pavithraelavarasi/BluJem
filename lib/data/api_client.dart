@@ -4,9 +4,14 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-/// The Catalyst project's functions (BluJem, Development environment).
-/// The same backend the Android and iOS apps use; nothing secret lives here.
-const functionsBaseUrl = 'https://blujem-60058535742.development.catalystserverless.in';
+/// The Catalyst project's functions. Builds for the stores pass the Production
+/// address with --dart-define=FUNCTIONS_BASE_URL=…; without it the app talks to
+/// the Development environment, which is also what every shipped copy uses today.
+/// Nothing secret lives here.
+const functionsBaseUrl = String.fromEnvironment(
+  'FUNCTIONS_BASE_URL',
+  defaultValue: 'https://blujem-60058535742.development.catalystserverless.in',
+);
 
 /// The Catalyst functions the app calls.
 enum JumbleFunction {

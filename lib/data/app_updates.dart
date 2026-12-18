@@ -9,6 +9,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'api_client.dart';
+import 'store_build.dart';
 
 /// A published version of the Android app, as blujem_daily offers it.
 class AppRelease {
@@ -60,8 +61,9 @@ class AppUpdates {
   final String baseUrl;
   static const _channel = MethodChannel('blujem/updates');
 
-  /// Only Android installs its own updates; elsewhere the store does.
-  bool get supported => !kIsWeb && Platform.isAndroid;
+  /// Only the direct-download Android build installs its own updates. A store
+  /// build (Play, App Store) leaves that to the store: see store_updates.dart.
+  bool get supported => !kIsWeb && Platform.isAndroid && !storeBuild;
 
   /// A newer published version than this one, or null (none, or no connection).
   Future<AppRelease?> newer() async {

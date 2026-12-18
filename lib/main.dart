@@ -11,6 +11,7 @@ import 'admin/admin_service.dart';
 import 'data/api_client.dart';
 import 'data/app_refresh.dart';
 import 'data/app_updates.dart';
+import 'data/store_updates.dart';
 import 'data/auth_repository.dart';
 import 'data/avatar_store.dart';
 import 'data/hint_service.dart';
@@ -95,6 +96,7 @@ Future<void> main() async {
         Provider.value(value: profiles),
         ChangeNotifierProvider.value(value: avatars),
         Provider.value(value: AppUpdates()),
+        Provider.value(value: StoreUpdates()),
       ],
       child: const BluJemApp(),
     ),

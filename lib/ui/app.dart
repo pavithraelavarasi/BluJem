@@ -1,7 +1,13 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/app_updates.dart';
+import '../data/store_build.dart';
+import '../data/store_updates.dart';
 import '../data/auth_repository.dart';
 import '../game/game_controller.dart';
 import '../models/puzzle.dart';
@@ -80,6 +86,7 @@ class _ShellState extends State<_Shell> {
 
   /// Offers a newer published version, once per launch.
   Future<void> _checkForUpdate() async {
+    if (storeBuild || (!kIsWeb && Platform.isIOS)) return _checkStoreForUpdate();
     final updates = context.read<AppUpdates>();
     final release = await updates.newer();
     if (release == null || !mounted) return;
@@ -88,6 +95,19 @@ class _ShellState extends State<_Shell> {
       barrierDismissible: false,
       builder: (_) => _UpdateDialog(updates: updates, release: release),
     );
+  }
+
+  /// A store build: the store installs updates. Android asks Play to; an
+  /// iPhone is told a newer version is on the App Store and sent there.
+  Future<void> _checkStoreForUpdate() async {
+    final store = context.read<StoreUpdates>();
+    if (!kIsWeb && Platform.isIOS) {
+      final release = await store.newerOnAppStore();
+      if (release == null || !mounted) return;
+      await showDialog<void>(context: context, builder: (_) => _StoreUpdateDialog(release: release));
+    } else {
+      await store.offerPlayUpdate();
+    }
   }
 
   void _select(int tab) {
@@ -222,6 +242,31 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       actions: [
         TextButton(onPressed: downloading ? null : () => Navigator.of(context).pop(), child: const Text('Later')),
         FilledButton(onPressed: downloading ? null : _update, child: Text(downloading ? 'Downloading…' : 'Update')),
+      ],
+    );
+  }
+}
+
+/// A newer version is on the App Store: a link to it, nothing downloaded here.
+class _StoreUpdateDialog extends StatelessWidget {
+  const _StoreUpdateDialog({required this.release});
+
+  final StoreRelease release;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('BluJem ${release.version} is here'),
+      content: Text(release.notes.isNotEmpty ? release.notes : 'A new version is ready on the App Store.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Later')),
+        FilledButton(
+          onPressed: () async {
+            await launchUrl(release.url, mode: LaunchMode.externalApplication);
+            if (context.mounted) Navigator.of(context).pop();
+          },
+          child: const Text('Update'),
+        ),
       ],
     );
   }
