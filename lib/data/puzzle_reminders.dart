@@ -83,6 +83,10 @@ class PuzzleReminders {
         debugPrint('Push not started: no APNs token');
         return;
       }
+      if (kDebugMode) {
+        // For testing: paste this into Firebase's "Send test message".
+        debugPrint('FCM token: ${await messaging.getToken()}');
+      }
       if (!onIndiaTime) {
         // Its times are India's: here the phone reminds itself instead.
         await messaging.unsubscribeFromTopic(topic);
