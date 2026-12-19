@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { clock, solveMessage, configured, notifySolve } = require('../lib/cliq');
+const { clock, prettyDate, solvePayload, configured, notifySolve } = require('../lib/cliq');
 
 const env = { CLIQ_BOT_URL: 'https://cliq.example/bot?zapikey=secret', CLIQ_USER: 'admin@example.com' };
 
@@ -13,11 +13,26 @@ test('the time reads as minutes and seconds', () => {
 	assert.equal(clock(null), '0:00');
 });
 
-test('the message names the player and the time, with a star for a perfect run', () => {
-	assert.equal(solveMessage({ name: 'Asha', seconds: 134 }), 'Asha cracked the puzzle in 2:14');
-	assert.equal(solveMessage({ name: 'Asha', seconds: 134, perfect: true, date: '2026-12-21' }),
-		'Asha cracked the puzzle (2026-12-21) in 2:14 ★ perfect');
-	assert.equal(solveMessage({ name: '  ', seconds: 5 }), 'A player cracked the puzzle in 0:05');
+test('dates read as day, month, year', () => {
+	assert.equal(prettyDate('2026-12-19'), '19 Dec 2026');
+	assert.equal(prettyDate('2026-01-05'), '5 Jan 2026');
+	assert.equal(prettyDate(''), '');
+});
+
+test('the card names the puzzle, time, result and points', () => {
+	const p = solvePayload({ name: 'Asha', seconds: 64, perfect: true, points: 142.4, date: '2026-12-19', slot: 'evening', slotLabel: 'Afternoon' });
+	assert.equal(p.text, 'Asha cracked it! Afternoon puzzle, 1:04, perfect');
+	assert.deepEqual(p.card, { title: '☀️ BluJem · Afternoon puzzle', theme: 'modern-inline' });
+	assert.deepEqual(p.slides[1].data, [
+		{ '⏱ Time': '1:04' }, { Result: '⭐ Perfect' }, { '🏆 Points': '142' }, { '📅 Sheet': '19 Dec 2026' }
+	]);
+});
+
+test('a plain solve says Solved, and a missing slot or points does not break it', () => {
+	const p = solvePayload({ name: '  ', seconds: 134 });
+	assert.equal(p.text, 'A player cracked it! Puzzle, 2:14');
+	assert.equal(p.card.title, '🧩 BluJem · Puzzle');
+	assert.deepEqual(p.slides[1].data, [{ '⏱ Time': '2:14' }, { Result: 'Solved' }]);
 });
 
 test('nothing is sent unless both settings are there', async () => {
@@ -36,7 +51,10 @@ test('it posts the text and the recipient to the bot address', async () => {
 	assert.equal(ok, true);
 	assert.equal(seen.url, env.CLIQ_BOT_URL);
 	assert.equal(seen.init.method, 'POST');
-	assert.deepEqual(JSON.parse(seen.init.body), { text: 'Asha cracked the puzzle in 2:14', userids: 'admin@example.com' });
+	const sent = JSON.parse(seen.init.body);
+	assert.equal(sent.userids, 'admin@example.com');
+	assert.equal(sent.text, 'Asha cracked it! Puzzle, 2:14');
+	assert.equal(sent.card.theme, 'modern-inline');
 });
 
 test('a failing or erroring Cliq is swallowed', async () => {

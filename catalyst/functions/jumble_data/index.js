@@ -968,12 +968,16 @@ async function submitScore(app, caller, body, res) {
 	// Tell the admin on Cliq, the first time a player cracks a sheet. Capped at
 	// a couple of seconds and never fails the player's score.
 	if (!gaveUp && cliq.configured()) {
+		const slotKey = SLOTS[puzzle.Slot] ? puzzle.Slot : defaultSlot(String(puzzle.PublishDate));
 		const names = await handles(app, [String(caller.id)]).catch(() => new Map());
 		await cliq.notifySolve({
 			name: names.get(String(caller.id)) || values.UserName,
 			seconds,
 			perfect: values.Perfect,
-			date: String(puzzle.PublishDate || '')
+			points: score.totalPoints,
+			date: String(puzzle.PublishDate || ''),
+			slot: slotKey,
+			slotLabel: SLOTS[slotKey].label
 		});
 	}
 
