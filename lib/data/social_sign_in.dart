@@ -23,12 +23,17 @@ class CatalystSignIn implements SocialSignIn {
 
   /// Starts the SDK from the console-issued config file bundled with the app
   /// (`app_configuration_development.properties` on Android,
-  /// `AppConfigurationDevelopment.plist` on iOS). Fails quietly: the email
-  /// form still works without it.
+  /// `AppConfigurationDevelopment.plist` on iOS; the `_production` /
+  /// `Production` pair when built with `--dart-define=CATALYST_ENV=production`).
+  /// Fails quietly: the email form still works without it.
   Future<void> start() async {
     if (!(Platform.isAndroid || Platform.isIOS)) return;
     try {
-      await ZCatalystApp.init(environment: ZCatalystEnvironment.DEVELOPMENT);
+      await ZCatalystApp.init(
+        environment: const String.fromEnvironment('CATALYST_ENV') == 'production'
+            ? ZCatalystEnvironment.PRODUCTION
+            : ZCatalystEnvironment.DEVELOPMENT,
+      );
       _ready = true;
     } catch (e) {
       debugPrint('Catalyst SDK did not start: $e');

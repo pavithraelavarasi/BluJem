@@ -12,6 +12,9 @@
 # The bundle is signed with the release key from android/local.properties; the
 # build stops if that key is missing.
 #
+# Needs android/app/src/main/assets/app_configuration_production.properties
+# (gitignored) for Google and Zoho sign-in.
+#
 # PRODUCTION_URL=… to build for another address.
 
 set -euo pipefail
@@ -20,10 +23,19 @@ command -v flutter >/dev/null || export PATH="$HOME/development/flutter/bin:$PAT
 
 PRODUCTION_URL="${PRODUCTION_URL:-https://blujem-60058535742.catalystserverless.in}"
 
+# Google and Zoho sign-in read the Production config issued by the Catalyst
+# console (Settings > Android SDK / Mobile SDK, Production environment).
+CONFIG=android/app/src/main/assets/app_configuration_production.properties
+if [ ! -f "$CONFIG" ]; then
+    echo "Missing $CONFIG (download it from the Catalyst console, Production). Not building a Play bundle without it." >&2
+    exit 1
+fi
+
 flutter test
 BLUJEM_STORE=1 flutter build appbundle --release \
     --dart-define=STORE_BUILD=true \
     --dart-define=FUNCTIONS_BASE_URL="$PRODUCTION_URL" \
+    --dart-define=CATALYST_ENV=production \
     --obfuscate --split-debug-info=build/symbols
 
 AAB=build/app/outputs/bundle/release/app-release.aab
