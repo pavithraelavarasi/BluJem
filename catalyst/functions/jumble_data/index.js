@@ -16,6 +16,7 @@ const { cleanAbout, cleanAvatar, aboutProblem, aboutKey } = require('./lib/profi
 const oldIds = require('./lib/old-ids');
 const { migrate } = require('./lib/migrate');
 const forwarding = require('./lib/forward');
+const cliq = require('./lib/cliq');
 const { adoptOldId } = oldIds;
 
 /**
@@ -961,6 +962,18 @@ async function submitScore(app, caller, body, res) {
 			PuzzlesCompleted: 1,
 			TotalTime: time,
 			UpdatedAt: now
+		});
+	}
+
+	// Tell the admin on Cliq, the first time a player cracks a sheet. Capped at
+	// a couple of seconds and never fails the player's score.
+	if (!gaveUp && cliq.configured()) {
+		const names = await handles(app, [String(caller.id)]).catch(() => new Map());
+		await cliq.notifySolve({
+			name: names.get(String(caller.id)) || values.UserName,
+			seconds,
+			perfect: values.Perfect,
+			date: String(puzzle.PublishDate || '')
 		});
 	}
 
