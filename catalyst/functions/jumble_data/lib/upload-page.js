@@ -489,6 +489,7 @@ function uploadPage() {
 			$('date').value = b.dataset.day;
 			fillSlots();
 			$('cal').classList.add('hidden');
+			if (editing) check();
 		}; });
 	}
 
@@ -520,7 +521,7 @@ function uploadPage() {
 		$('answers').classList.add('hidden');
 		drawCal();
 	}
-	$('slot').onchange = () => $('answers').classList.add('hidden');
+	$('slot').onchange = () => { if (editing) check(); else $('answers').classList.add('hidden'); };
 	// A box copied through a Mac or a Windows app can arrive garbled (□ as ‚ñ°
 	// or â–¡): it is turned back into its box right in the text, as pasted.
 	const GARBLED_BOXES = [['\\u201a\\u00f1\\u00b0', '□'], ['\\u00e2\\u2013\\u00a1', '□'], ['\\u00e2\\u0096\\u00a1', '□'], ['\\u201a\\u00f1\\u00a2', '▢'], ['\\u00e2\\u2013\\u00a2', '▢'], ['\\u00e2\\u0096\\u00a2', '▢'], ['\\u201a\\u00f2\\u00ea', '☐'], ['\\u00e2\\u0098\\u0090', '☐'], ['\\u201a\\u00f1\\u2020', '■'], ['\\u00e2\\u2013\\u00a0', '■'], ['\\u00e2\\u0096\\u00a0', '■'], ['\\u201a\\u00f3\\u00aa', '◻'], ['\\u00e2\\u2014\\u00bb', '◻'], ['\\u00e2\\u0097\\u00bb', '◻'], ['\\u201a\\u00a8\\u00fa', '⬜'], ['\\u00e2\\u00ac\\u0153', '⬜'], ['\\u00e2\\u00ac\\u009c', '⬜']];
@@ -547,7 +548,7 @@ function uploadPage() {
 		el.focus();
 	};
 
-	const form = () => ({ date: $('date').value, slot: $('slot').value, text: $('text').value });
+	const form = () => Object.assign({ date: $('date').value, slot: $('slot').value, text: $('text').value }, editing ? { editingId: editing.id } : {});
 
 	// ---- Playing it through: shuffle buttons for each word, and the circled
 	// letters gathered from the typed answers, ready for the final answer.
@@ -643,7 +644,7 @@ function uploadPage() {
 			const reply = await call(DATA + 'puzzles/upload', Object.assign(form(), { dryRun: true }));
 			if (reply.problems && reply.problems.length) { show($('checkMsg'), reply.problems.join('\\n'), false); return false; }
 			const p = reply.parsed;
-			show($('checkMsg'), 'Looks right: ' + p.words.length + ' words, ' + p.pattern.boxes + ' answer boxes (' + p.pattern.groups.join('-') + '). Goes live ' + reply.goesLive + '.', true);
+			show($('checkMsg'), 'Looks right: ' + p.words.length + ' words, ' + p.pattern.boxes + ' answer boxes (' + p.pattern.groups.join('-') + '). ' + (reply.goesLive ? 'Goes live ' + reply.goesLive + '.' : '') + (reply.warning ? '\\n⚠ ' + reply.warning : ''), !reply.warning);
 			// Answers already typed stay when Check is tapped again for the same words.
 			const kept = p.words.map((w, i) => {
 				const input = $('word' + i);
@@ -673,9 +674,11 @@ function uploadPage() {
 	}
 
 	// ---- Editing a puzzle already uploaded, live or not: the form is filled
-	// with it, its date and slot locked, and Upload saves it in place — same
-	// puzzle, same opening time, no second notification. Pictures left empty
-	// stay as they are.
+	// with it, everything open to change — date and slot too — and Upload saves
+	// it as the same puzzle: players keep their results. Left where it is, it
+	// keeps its opening time and sends no second notification; moved to
+	// another date or slot, it opens at that slot's time, and its pictures go
+	// with it. Pictures left empty stay as they are.
 	let listed = {};
 	let editing = null;
 	const NL = String.fromCharCode(10);
@@ -712,9 +715,9 @@ function uploadPage() {
 		$('date').value = p.publishDate;
 		fillSlots();
 		$('slot').value = p.slot;
-		$('date').disabled = true;
+		$('date').disabled = false;
 		showDate();
-		$('slot').disabled = true;
+		$('slot').disabled = false;
 		for (const name of ['cartoon', 'wordless']) {
 			$(name).value = '';
 			previewFile($(name), $(name + 'Preview'), $(name + 'PreviewBox'));
@@ -723,7 +726,7 @@ function uploadPage() {
 		finalTyped = false;
 		$('uploadMsg').textContent = '';
 		$('formTitle').textContent = 'Edit puzzle';
-		$('editingText').textContent = 'Editing ' + p.publishDate + ' · ' + (SLOT_NAMES[p.slot] || p.slot) + (p.published ? ' (already published)' : '') + '. Change anything, then tap Upload: it is saved in place, players keep their results and get no second notification. Choose a picture only to replace it.';
+		$('editingText').textContent = 'Editing ' + p.publishDate + ' · ' + (SLOT_NAMES[p.slot] || p.slot) + (p.published ? ' (already published)' : '') + '. Change anything, the date and slot too, then tap Upload. Players keep their results. Left where it is, it gets no second notification; moved to another date or slot, it opens at the time of its new slot and its pictures go with it. Choose a picture only to replace it.';
 		$('editing').classList.remove('hidden');
 		$('form').scrollIntoView({ behavior: 'smooth' });
 		picture(p.sheetKey, $('editCartoon'), $('editCartoonBox'));
@@ -931,11 +934,22 @@ function uploadPage() {
 			});
 			show($('uploadMsg'), 'Uploading…', true);
 			const started = Date.now();
-			const reply = await callWithProgress(DATA + 'puzzles/upload', body, (sent, total) => {
+			const progress = (sent, total) => {
 				show($('uploadMsg'), sent < total
 					? 'Uploading… ' + Math.round(sent * 100 / total) + '% (' + mb(sent) + ' of ' + mb(total) + ')'
 					: 'Saving… (sent ' + mb(total) + ' in ' + Math.max(1, Math.round((Date.now() - started) / 1000)) + 's)', true);
-			});
+			};
+			let reply = await callWithProgress(DATA + 'puzzles/upload', body, progress);
+			// A different puzzle is already in that slot: nothing was changed.
+			// Replacing it is only done when the admin says so.
+			if (reply.conflict) {
+				if (!confirm(reply.conflict.message + ' Replace it? Choose Cancel to keep it and pick another date or slot.')) {
+					show($('uploadMsg'), 'Not uploaded: ' + reply.conflict.message + ' Pick another date or slot, or open that puzzle and edit it.', false);
+					return;
+				}
+				body.replace = true;
+				reply = await callWithProgress(DATA + 'puzzles/upload', body, progress);
+			}
 			if (reply.problems && reply.problems.length) { show($('uploadMsg'), reply.problems.join('\\n'), false); return; }
 			show($('uploadMsg'), (reply.published ? 'Published. ' : 'Saved. ') + 'Goes live ' + reply.goesLive + '.' + (reply.notified && reply.notified.sent ? ' Players have been notified.' : '') + (reply.warnings && reply.warnings.length ? '\\n' + reply.warnings.join('\\n') : ''), true);
 			if (editing && !reply.published) show($('uploadMsg'), 'Saved, but NOT published: fill in every answer and the final answer, then Upload again.', false);

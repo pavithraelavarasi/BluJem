@@ -17,6 +17,7 @@ const oldIds = require('./lib/old-ids');
 const { migrate } = require('./lib/migrate');
 const forwarding = require('./lib/forward');
 const cliq = require('./lib/cliq');
+const { place } = require('./lib/placement');
 const { adoptOldId } = oldIds;
 
 /**
@@ -204,12 +205,40 @@ async function saveWordless(app, sheetKey, bytes) {
 	return null;
 }
 
+/** Copies one stored picture; false when [from] is not there. */
+async function copyPicture(app, from, to) {
+	if (!from || !to || from === to) return true;
+	const bucket = app.stratus().bucket(BUCKET);
+	if (!(await bucket.headObject(from, { throwErr: false }))) return false;
+	const chunks = [];
+	for await (const chunk of await bucket.getObject(from)) chunks.push(Buffer.from(chunk));
+	const bytes = Buffer.concat(chunks);
+	await bucket.putObject(to, Readable.from([bytes]), { overwrite: true, contentType: imageType(bytes) || 'image/png' });
+	return true;
+}
+
+/** After a move: the pictures under the old key go, unless another puzzle uses them. */
+async function dropOldPictures(app, oldKey, newKey, rowId) {
+	if (!oldKey || oldKey === newKey || !/^(puzzles|drafts)\//.test(oldKey)) return;
+	try {
+		const users = (await zcql(app, `SELECT ROWID FROM ${PUZZLES} WHERE SheetKey = '${quote(oldKey)}'`))
+			.map((r) => r[PUZZLES]).filter(Boolean).filter((r) => String(r.ROWID) !== String(rowId));
+		if (users.length) return;
+		const bucket = app.stratus().bucket(BUCKET);
+		for (const k of [oldKey, wordlessKey(oldKey)]) {
+			try { await bucket.deleteObject(k); } catch (e) { /* not there is fine */ }
+		}
+	} catch (e) { /* the move itself is done; a leftover picture is harmless */ }
+}
+
 /**
  * The admin's upload: date, slot, the cartoon and the puzzle text, with the
  * answers when he has them. Checked with the parser, the cartoon put in
- * Stratus under puzzles/{date}/{slot}/, and the slot's one row written —
- * a second upload for the same date and slot replaces the first. Puzzles
- * for later dates are welcome: they stay hidden until their time.
+ * Stratus under puzzles/{date}/{slot}/, and the slot's one row written.
+ * Uploading into a slot that already has a puzzle is warned about first
+ * (`replace: true` confirms it). Editing (`editingId`) may change date and
+ * slot, moving the pictures along; a move onto a taken slot is refused.
+ * Puzzles for later dates are welcome: they stay hidden until their time.
  * `dryRun` only checks, and returns what was read.
  */
 async function uploadPuzzle(app, caller, body, res) {
@@ -219,13 +248,29 @@ async function uploadPuzzle(app, caller, body, res) {
 		return sendJson(res, 400, { problems: prepared.problems, error: prepared.problems.join('\n'), parsed: prepared.parsed || null, goesLive: '' });
 	}
 	const { values } = prepared;
-	const existing = (await zcql(app,
+	const sameDay = (await zcql(app,
 		`SELECT * FROM ${PUZZLES} WHERE PublishDate = '${quote(values.PublishDate)}'`
-	)).map((r) => r[PUZZLES]).filter(Boolean)
-		.filter((r) => (r.Slot || defaultSlot(values.PublishDate)) === values.Slot);
-	// The one already out comes first: it is what this upload replaces.
-	existing.sort((a, b) => Number(asBool(b.Published)) - Number(asBool(a.Published)));
-	const current = existing[0];
+	)).map((r) => r[PUZZLES]).filter(Boolean);
+	// Editing: the puzzle is found by its id, so its date and slot can change.
+	let editing = null;
+	const editingId = String(body.editingId || '').trim();
+	if (editingId) {
+		editing = (await zcql(app, `SELECT * FROM ${PUZZLES} WHERE PuzzleId = '${quote(editingId)}'`))
+			.map((r) => r[PUZZLES]).filter(Boolean)[0];
+		if (!editing) return sendJson(res, 404, { problems: ['The puzzle being edited is not there any more. It may have been deleted.'] });
+	}
+	const placed = place({ sameDay, editing, date: values.PublishDate, slot: values.Slot, replace: body.replace === true });
+	// Never overwrite a different puzzle by accident: a new upload into a taken
+	// slot is warned about first, and a move onto a taken slot is refused.
+	if (placed.status === 'blocked') {
+		if (body.dryRun) return sendJson(res, 200, { problems: [], parsed: prepared.parsed || null, goesLive: '', warning: placed.message });
+		return sendJson(res, 409, { problems: [placed.message] });
+	}
+	if (placed.status === 'conflict') {
+		if (body.dryRun) return sendJson(res, 200, { problems: [], parsed: prepared.parsed || null, goesLive: '', warning: placed.message });
+		return sendJson(res, 409, { problems: [], conflict: { message: placed.message, live: String(placed.occupant.Published) === 'true' } });
+	}
+	const { current, moved } = placed;
 	const now = Date.now();
 	values.PublishAt = openingTime(values.PublishDate, values.Slot, now, current);
 	const goesLive = liveText(values.PublishAt, now);
@@ -234,7 +279,18 @@ async function uploadPuzzle(app, caller, body, res) {
 	}
 
 	let sheetKey = current?.SheetKey || '';
+	const oldSheetKey = sheetKey;
 	const cartoon = String(body.cartoonBase64 || '');
+	if (!cartoon && moved && sheetKey) {
+		// Moved to another date or slot without a new picture: the cartoon (and
+		// its wordless twin) go with it, so nothing later uploaded to the old
+		// slot can overwrite it.
+		const target = cartoonKey(values.PublishDate, values.Slot);
+		if (!(await copyPicture(app, sheetKey, target))) {
+			return sendJson(res, 400, { problems: ['The cartoon could not be found to move it. Choose the cartoon picture again.'] });
+		}
+		sheetKey = target;
+	}
 	if (cartoon) {
 		const bytes = Buffer.from(cartoon, 'base64');
 		const type = imageType(bytes);
@@ -245,6 +301,9 @@ async function uploadPuzzle(app, caller, body, res) {
 			.putObject(sheetKey, Readable.from([bytes]), { overwrite: true, contentType: type });
 	}
 	if (!sheetKey) return sendJson(res, 400, { problems: ['Choose the cartoon picture.'] });
+	if (moved && oldSheetKey && oldSheetKey !== sheetKey) {
+		await copyPicture(app, wordlessKey(oldSheetKey), wordlessKey(sheetKey)).catch(() => false);
+	}
 	const wordlessProblem = await saveWordless(app, sheetKey, Buffer.from(String(body.wordlessBase64 || ''), 'base64'));
 	if (wordlessProblem) return sendJson(res, 400, { problems: [wordlessProblem] });
 
@@ -258,11 +317,16 @@ async function uploadPuzzle(app, caller, body, res) {
 		? await table.updateRow({ ROWID: current.ROWID, PuzzleId: current.PuzzleId, ...row })
 		: await table.insertRow({ PuzzleId: crypto.randomUUID(), ...row });
 	// Older duplicates of this slot (before uniqueness was kept) step aside.
-	for (const extra of existing.slice(1)) {
+	for (const extra of placed.extras) {
 		await table.updateRow({ ROWID: extra.ROWID, Published: 'false' });
 	}
+	if (moved) {
+		releasedSheets.clear();
+		await dropOldPictures(app, oldSheetKey, sheetKey, current.ROWID);
+	}
 	const puzzle = { ...current, ...row, ...saved };
-	const notified = announceOnPublish(puzzle, current, now)
+	// A puzzle moved to a new date or slot is new to the players of that slot.
+	const notified = announceOnPublish(puzzle, moved ? null : current, now)
 		? await announce(puzzle)
 		: { sent: false, skipped: 'not out yet, or already announced' };
 	return sendJson(res, 200, {
