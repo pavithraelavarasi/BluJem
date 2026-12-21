@@ -618,7 +618,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
               AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOut,
-                height: board.allWordsSolved ? 214 : 118,
+                height: board.allWordsSolved ? 214 : 108,
                 child: PageView.builder(
                   controller: _wordPager,
                   // A dragged letter floats above the finger, over the page edge.
