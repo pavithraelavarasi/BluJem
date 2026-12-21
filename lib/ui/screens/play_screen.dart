@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -20,8 +21,9 @@ import '../widgets/play_parts.dart';
 import '../widgets/sheet_views.dart';
 import '../widgets/tile_row.dart';
 
-/// Playing one puzzle: the Words and Cartoon pages, the clue, the answer row
-/// and the controls. Only the pages move when the page turns.
+/// Playing one puzzle on one page: the cartoon big on top, the words one at a
+/// time below it (each slides in from the right once the one before is solved,
+/// or swipe to any), and the final answer under them.
 class PlayScreen extends StatefulWidget {
   const PlayScreen({super.key, required this.onOpenLeaderboard});
   final VoidCallback onOpenLeaderboard;
@@ -37,13 +39,21 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   late final GameController game = context.read<GameController>();
   late final GameFeedback feedback = context.read<GameFeedback>();
   late final ShakeDetector _shake = ShakeDetector(_onShake);
-  final _pages = PageController();
   final _keys = FocusNode(debugLabel: 'board keys');
 
-  /// The jumbled words come first; the cartoon is one swipe to the right,
-  /// opened for free once the words are solved (a peek before costs time).
-  static const _wordsIndex = 0, _cartoonPage = 1;
-  int _page = _wordsIndex;
+  /// The words, one to a page, swiped or advanced as each is solved.
+  late final PageController _wordPager = PageController(initialPage: _firstOpenWord());
+
+  /// The word page showing now.
+  int _wordPage = 0;
+
+  /// The final answer's square picked by a tap, waiting for the second one
+  /// to trade places with.
+  int? _swapFrom;
+
+  /// The wordless cartoon for the puzzle on screen, fetched once.
+  Future<File?>? _wordlessLoad;
+  String _wordlessFor = '';
 
   /// The row last tapped or touched; hints and the underscore follow it.
   int? _focus;
@@ -138,7 +148,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     // Just after the screen is gone, so no other screen redraws mid-teardown.
     scheduleMicrotask(game.boardHidden);
     _shake.stop();
-    _pages.dispose();
+    _wordPager.dispose();
     _keys.dispose();
     super.dispose();
   }
@@ -190,6 +200,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     } else {
       _shake.stop();
     }
+    if (!game.started || game.completed) _swapFrom = null;
     if (!game.started) {
       _congratulated = _celebrate = false;
       _solvedWords = 0;
@@ -205,6 +216,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
         final fresh = solvedNow.difference(_solvedIds);
         _cheer(praiseFor(solved), p.rowColor(solved - 1), at: fresh.isEmpty ? null : _rowCentre(fresh.first));
       }
+      final fresh = solvedNow.difference(_solvedIds);
+      if (fresh.isNotEmpty && !game.completed) _advanceFrom(fresh.first);
       _solvedWords = solved;
       _solvedIds = solvedNow;
     }
@@ -215,7 +228,6 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       Future.delayed(const Duration(milliseconds: 400), () {
         if (!mounted || !_isFinalReady) return;
         feedback.finalReady();
-        if (_page != _cartoonPage) _goToPage(_cartoonPage);
       });
     }
     _finalReady = ready;
@@ -287,37 +299,54 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     go: 'Mix the letters',
   );
 
-  void _goToPage(int page) =>
-      _pages.animateToPage(page, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
-
-  /// "See Cartoon": free once the words are solved; before, it asks first,
-  /// as a peek adds [GameController.peekSeconds] to the time.
-  Future<void> _seeCartoon() async {
-    if (game.peekCosts) {
-      final yes = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Peek at the cartoon?'),
-          content: const Text(
-            'The cartoon opens free once all four words are solved. '
-            'Peeking now adds ${GameController.peekSeconds} seconds to your time, '
-            'and the run can no longer be a Perfect Champion.',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep solving')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Peek (+30 s)')),
-          ],
-        ),
-      );
-      if (yes != true || !mounted) return;
-      game.peekCartoon();
-    }
-    _goToPage(_cartoonPage);
+  /// The first word not solved yet, or the first word.
+  int _firstOpenWord() {
+    final words = game.started ? game.board.words : const <RowState>[];
+    final at = words.indexWhere((w) => !w.solved);
+    return at < 0 ? 0 : at;
   }
 
-  void _onPageChanged(int page) {
-    setState(() => _page = page);
+  /// Slides the pager to word [id] if it is not the one showing.
+  void _showWord(int id) {
+    final at = game.board.words.indexWhere((w) => w.id == id);
+    if (at < 0 || at == _wordPage || !_wordPager.hasClients) return;
+    unawaited(_wordPager.animateToPage(at, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic));
+  }
+
+  /// A word was solved: after its pop, the next unsolved one slides in from
+  /// the right (round to the first one when the rest are behind it).
+  void _advanceFrom(int solvedId) {
+    Future.delayed(const Duration(milliseconds: 750), () {
+      if (!mounted || game.completed) return;
+      final words = game.board.words;
+      final from = words.indexWhere((w) => w.id == solvedId);
+      final order = [for (var i = 1; i <= words.length; i++) (from + i) % words.length];
+      final next = order.where((i) => !words[i].solved).firstOrNull;
+      if (next != null) _showWord(words[next].id);
+    });
+  }
+
+  void _onWordPage(int page) {
+    final words = game.board.words;
+    setState(() {
+      _wordPage = page;
+      if (page < words.length && !words[page].solved) _focus = words[page].id;
+    });
     feedback.notePageTurn();
+  }
+
+  /// The final answer: tap a letter, then another, and they trade places.
+  void _tapFinal(int index) {
+    _focusRow(finalRowId);
+    final at = _swapFrom;
+    if (at == null) {
+      setState(() => _swapFrom = index);
+    } else if (at == index) {
+      setState(() => _swapFrom = null);
+    } else {
+      setState(() => _swapFrom = null);
+      game.swapLetters(finalRowId, at, index);
+    }
   }
 
   // ------------------------------------------------------------- keyboard
@@ -328,8 +357,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     final target = game.hintTarget(_focus);
     if (target == null) return KeyEventResult.ignored;
     final row = game.board.row(target)!;
-    // Typing a word: its letters are on the Words page.
-    if (target != finalRowId && _page != _wordsIndex) _goToPage(_wordsIndex);
+    // Typing a word: it comes to the front.
+    if (target != finalRowId) _showWord(target);
     final keys = HardwareKeyboard.instance;
     final key = event.logicalKey;
 
@@ -342,7 +371,9 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       if (open.isEmpty) return KeyEventResult.handled;
       final step = keys.isShiftPressed || key == LogicalKeyboardKey.arrowUp ? -1 : 1;
       final at = open.indexOf(target);
-      setState(() => _focus = open[(at + step) % open.length]);
+      final to = open[(at + step) % open.length];
+      setState(() => _focus = to);
+      if (to != finalRowId) _showWord(to);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.backspace) {
@@ -523,6 +554,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     final board = game.board;
     final puzzle = game.puzzle;
     final active = game.completed ? null : game.hintTarget(_focus);
+    final longest = board.words.fold<int>(0, (a, w) => max(a, w.length));
 
     return Focus(
       focusNode: _keys,
@@ -565,33 +597,35 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                       )
                     : const SizedBox.shrink(),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                child: _PagerBar(
-                  page: _page,
-                  solved: [for (final w in board.words) w.solved],
-                  nudge: !feedback.pagerLearned,
-                  onWords: () => _goToPage(_wordsIndex),
-                  onCartoon: _seeCartoon,
+              // The cartoon, as big as the page allows: without its words until
+              // the four are solved, then the whole cartoon with its riddle.
+              Expanded(child: _picture(context)),
+              const SizedBox(height: 6),
+              _wordDots(context),
+              const SizedBox(height: 4),
+              // One word at a time. The next slides in from the right once a
+              // word is solved; swipe either way to visit any.
+              SizedBox(
+                height: 118,
+                child: PageView.builder(
+                  controller: _wordPager,
+                  onPageChanged: _onWordPage,
+                  itemCount: board.words.length,
+                  itemBuilder: (context, i) => _wordPageAt(context, i, active, longest),
                 ),
               ),
-              Expanded(
-                child: PageView(
-                  controller: _pages,
-                  onPageChanged: _onPageChanged,
-                  // No swiping on to the cartoon while a peek would cost time:
-                  // "See Cartoon" asks first.
-                  physics: game.peekCosts ? const NeverScrollableScrollPhysics() : null,
-                  children: [
-                    _wordsPage(context, active),
-                    // The cartoon fills the whole page down to the answer row.
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
-                      child: CartoonView(puzzle: puzzle),
-                    ),
-                  ],
+              if (puzzle.finalClue.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
+                  child: Text(
+                    puzzle.finalClue,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: clueStyle(p),
+                  ),
                 ),
-              ),
+              const SizedBox(height: 6),
               Padding(
                 padding: EdgeInsets.zero,
                 child: _FinalCard(
@@ -606,15 +640,22 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                     hintTile: game.lastHint?.rowId == finalRowId ? game.lastHint!.tile : null,
                     hintTick: game.lastHint?.rowId == finalRowId ? game.lastHint!.tick : 0,
                     enabled: !game.completed,
-                    showCursor: active == finalRowId,
+                    // Swapped, not slid: tap one letter and another, or drag one
+                    // onto another. No cursor: any square can go first.
+                    showCursor: false,
+                    swapMode: true,
+                    selected: _swapFrom,
                     answerText: puzzle.finalShapeText,
                     lineBreaks: puzzle.finalLineBreaks,
                     maxTile: 44,
                     semanticLabel: board.finalRow.solved
                         ? 'Final answer, solved'
                         : 'Final answer${active == finalRowId ? ', active' : ''}',
-                    onTap: (i) => _act(finalRowId, () => game.tapLetter(finalRowId, i)),
-                    onDrag: (a, b) => _act(finalRowId, () => game.dragLetter(finalRowId, a, b)),
+                    onTap: _tapFinal,
+                    onDrag: (a, b) {
+                      setState(() => _swapFrom = null);
+                      _act(finalRowId, () => game.dragLetter(finalRowId, a, b));
+                    },
                     onMiss: () => _focusRow(finalRowId),
                     onFixed: _fixedLetter,
                   ),
@@ -634,8 +675,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     _keys.requestFocus();
   }
 
-  /// Hint: one right letter into the active word. The letters are on the
-  /// Words page, so a word's hint turns back to it first.
+  /// Hint: one right letter into the active word; its page comes to the front first.
   Future<void> _hint(int rowId) async {
     if (!await _firstTime(
       'hint_cost',
@@ -649,7 +689,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       return;
     }
     if (!mounted) return;
-    if (rowId != finalRowId && _page != _wordsIndex) _goToPage(_wordsIndex);
+    if (rowId != finalRowId) _showWord(rowId);
     setState(() => _focus = rowId);
     unawaited(game.hintLetter(rowId));
   }
@@ -701,67 +741,105 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     action();
   }
 
-  Widget _wordsPage(BuildContext context, int? active) {
+  /// The big picture. Before the last word it is the wordless cartoon (the
+  /// picture alone); old puzzles with no wordless twin, and every puzzle once
+  /// its four words are in, show the whole cartoon with its riddle.
+  Widget _picture(BuildContext context) {
+    final puzzle = game.puzzle;
+    final whole = game.board.allWordsSolved || game.completed || puzzle.wordlessKey.isEmpty;
+    Widget child;
+    if (whole) {
+      child = CartoonView(key: const ValueKey('whole'), puzzle: puzzle);
+    } else {
+      if (_wordlessFor != puzzle.id) {
+        _wordlessFor = puzzle.id;
+        _wordlessLoad = context.read<PuzzleLibrary>().wordlessImage(puzzle);
+      }
+      child = FutureBuilder<File?>(
+        key: const ValueKey('wordless'),
+        future: _wordlessLoad,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+          }
+          final file = snap.data;
+          // Not fetched (offline): the whole cartoon rather than nothing.
+          if (file == null) return CartoonView(puzzle: puzzle);
+          return Center(
+            child: Semantics(
+              image: true,
+              label: 'Cartoon for the riddle',
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.file(file, fit: BoxFit.contain, gaplessPlayback: true),
+              ),
+            ),
+          );
+        },
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+      child: AnimatedSwitcher(duration: const Duration(milliseconds: 450), child: child),
+    );
+  }
+
+  /// One dot a word: filled in the word's colour once solved, longer for the
+  /// one showing. Tap a dot to go to that word.
+  Widget _wordDots(BuildContext context) {
     final p = context.palette;
-    final board = game.board;
-    // The words are colour bands, edge to edge and touching, like the strips
-    // of a printed Jumble. Every unsolved word stays at full strength and can
-    // be played in any order; the one being played has the deeper colour.
-    // Every word's squares are the size the longest word's need, so a
-    // six-letter word does not get smaller letters than a five.
-    final longest = board.words.fold<int>(0, (a, w) => max(a, w.length));
-    // The clue sits under the words on this page only: the cartoon carries
-    // its own caption, so its page gives the room to the picture.
-    final words = LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight - 12),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < board.words.length; i++)
-                  KeyedSubtree(
-                    key: _rowKeys.putIfAbsent(board.words[i].id, GlobalKey.new),
-                    child: _WordRow(
-                      number: i + 1,
-                      row: board.words[i],
-                      color: p.rowColor(i),
-                      active: board.words[i].id == active,
-                      sizeFor: longest,
-                      shuffleTick: _shuffleTick,
-                      formed: board.formedIn(board.words[i].id),
-                      hintTile: game.lastHint?.rowId == board.words[i].id ? game.lastHint!.tile : null,
-                      hintTick: game.lastHint?.rowId == board.words[i].id ? game.lastHint!.tick : 0,
-                      enabled: !game.completed,
-                      onTap: (x) => _act(board.words[i].id, () => game.tapLetter(board.words[i].id, x)),
-                      onDrag: (a, b) => _act(board.words[i].id, () => game.dragLetter(board.words[i].id, a, b)),
-                      onFocus: () => _focusRow(board.words[i].id),
-                      onFixed: _fixedLetter,
-                      onMeaning: () => _showMeaning(board.words[i].letters),
-                    ),
-                  ),
-              ],
+    final words = game.board.words;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < words.length; i++)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _showWord(words[i].id),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: i == _wordPage ? 26 : 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: words[i].solved ? p.rowColor(i) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: words[i].solved ? p.rowColor(i) : p.inkFaint, width: 2),
+                ),
+              ),
             ),
           ),
-        );
-      },
-    );
-    return Column(
-      children: [
-        Expanded(child: words),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
-          child: Text(
-            game.puzzle.finalClue,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: clueStyle(p),
-          ),
-        ),
       ],
+    );
+  }
+
+  Widget _wordPageAt(BuildContext context, int i, int? active, int longest) {
+    final p = context.palette;
+    final board = game.board;
+    final w = board.words[i];
+    return Align(
+      alignment: Alignment.center,
+      child: KeyedSubtree(
+        key: _rowKeys.putIfAbsent(w.id, GlobalKey.new),
+        child: _WordRow(
+          number: i + 1,
+          row: w,
+          color: p.rowColor(i),
+          active: w.id == active,
+          sizeFor: longest,
+          shuffleTick: _shuffleTick,
+          formed: board.formedIn(w.id),
+          hintTile: game.lastHint?.rowId == w.id ? game.lastHint!.tile : null,
+          hintTick: game.lastHint?.rowId == w.id ? game.lastHint!.tick : 0,
+          enabled: !game.completed,
+          onTap: (x) => _act(w.id, () => game.tapLetter(w.id, x)),
+          onDrag: (a, b) => _act(w.id, () => game.dragLetter(w.id, a, b)),
+          onFocus: () => _focusRow(w.id),
+          onFixed: _fixedLetter,
+          onMeaning: () => _showMeaning(w.letters),
+        ),
+      ),
     );
   }
 }
@@ -1072,49 +1150,6 @@ class _FinalCardState extends State<_FinalCard> with SingleTickerProviderStateMi
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Word progress on one side, the way to the other page on the other.
-class _PagerBar extends StatelessWidget {
-  const _PagerBar({
-    required this.page,
-    required this.solved,
-    required this.nudge,
-    required this.onWords,
-    required this.onCartoon,
-  });
-  final int page;
-  final List<bool> solved;
-  final bool nudge;
-  final VoidCallback onWords, onCartoon;
-
-  @override
-  Widget build(BuildContext context) {
-    final progress = WordProgress(solved: solved);
-    return SizedBox(
-      height: 34,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 200),
-        child: page == 0
-            ? Row(
-                key: const ValueKey('words'),
-                children: [
-                  progress,
-                  const Spacer(),
-                  PagerHint(label: 'See Cartoon', forward: true, nudge: nudge, onTap: onCartoon),
-                ],
-              )
-            : Row(
-                key: const ValueKey('cartoon'),
-                children: [
-                  PagerHint(label: 'See Words', forward: false, nudge: nudge, onTap: onWords),
-                  const Spacer(),
-                  progress,
-                ],
-              ),
-      ),
     );
   }
 }

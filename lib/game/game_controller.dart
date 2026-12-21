@@ -480,6 +480,9 @@ class GameController extends ChangeNotifier {
 
   void dragLetter(int rowId, int from, int to) => _play(board.drag(rowId, from, to), sound: true);
 
+  /// Two letters of a row trade places (the final answer's way of moving).
+  void swapLetters(int rowId, int a, int b) => _play(board.swap(rowId, a, b), sound: true);
+
   void undo() => _play(board.undoLast());
 
   void resetRow(int rowId) => _play(board.reset(rowId));

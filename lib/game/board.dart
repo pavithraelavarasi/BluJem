@@ -250,12 +250,30 @@ class Board {
 
   /// Moves the letter in square [from] to square [to]; the letters between
   /// slide along (never a swap): GTANR with its R moved second is GRTAN.
+  /// The final answer is the other way round — its letters only ever swap,
+  /// so the rest stay put (see [swap]).
   Board move(int id, int from, int to) {
     final r = row(id);
     if (r == null || r.solved || from == to || r.isBlank) return this;
     if (from < 0 || to < 0 || from >= r.length || to >= r.length) return this;
+    if (r.isFinal) return swap(id, from, to);
     final order = r.movedAround(from, to);
     if (_same(order, r.order)) return this;
+    return _replace(r.checked(order), pushUndo: r);
+  }
+
+  /// The letters in squares [a] and [b] trade places and nothing else moves.
+  /// The final answer is played this way: on two lines, sliding letters along
+  /// shifted the ones on the other line too. A blank square (a word not solved
+  /// yet) or a square a hint fixed does not take part.
+  Board swap(int id, int a, int b) {
+    final r = row(id);
+    if (r == null || r.solved || a == b) return this;
+    if (a < 0 || b < 0 || a >= r.length || b >= r.length) return this;
+    if (r.letters[a] == ' ' || r.letters[b] == ' ' || r.fixed.contains(a) || r.fixed.contains(b)) return this;
+    final order = [...r.order];
+    order[a] = r.order[b];
+    order[b] = r.order[a];
     return _replace(r.checked(order), pushUndo: r);
   }
 

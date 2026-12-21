@@ -686,15 +686,16 @@ class HowToPlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final steps = [
-      'The puzzle opens on the scrambled words. The cartoon waits until all four are solved — '
-          'peek early and ${GameController.peekSeconds} seconds go on your time.',
+      'The cartoon is on top and the four scrambled words come one at a time below it. '
+          'Solve one and the next slides in from the right; swipe to visit any.',
       'Unscramble each word. Tap its letters in order: R A J A → tap A, J, A, R → A J A R. '
           'Or drag a letter to where it goes. A word fills with colour once it is right: tap its ✓ to see what it means.',
       'Tap a formed letter to go back to it. '
           '${Theme.of(context).platform == TargetPlatform.macOS ? 'On a keyboard, type letters and press Backspace to undo.' : 'Shake the phone to mix the unsolved letters again.'}',
       'The circled letters drop into the answer row at the bottom.',
-      'Then the cartoon opens: read the riddle and arrange the circled letters into the answer.',
-      'The faster you finish, the more you score. Words first, no peeking, no shuffles, no hints, '
+      'With all four words in, the cartoon shows its riddle. Swap the circled letters in the answer row — '
+          'tap one letter, then another, or drag one onto another — until they spell the answer.',
+      'The faster you finish, the more you score. Words first, no shuffles, no hints, '
           'inside the time: that is a Perfect Champion.',
     ];
     return Column(
@@ -1138,7 +1139,7 @@ class PerfectBadge extends StatelessWidget {
                 children: [
                   Text('Perfect Champion!', style: Theme.of(context).textTheme.titleMedium),
                   Text(
-                    'Words first, no peeking, no shuffles, no hints, inside the time.',
+                    'Words first, no shuffles, no hints, inside the time.',
                     style: TextStyle(color: p.inkSoft, fontSize: 13),
                   ),
                 ],

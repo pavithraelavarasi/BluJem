@@ -52,4 +52,34 @@ void main() {
     expect(b.finalRow.solved, isTrue);
     expect(b.finalRow.letters, 'JOLTAWAY');
   });
+
+  test('the answer row swaps two letters and moves nothing else', () {
+    var b = Board.start(samplePuzzle());
+    for (final id in [3, 1, 2]) {
+      b = solve(b, id);
+    }
+    final before = b.finalRow.letters;
+    // Dragging one letter onto another is a swap, not a slide.
+    final dragged = b.drag(finalRowId, 0, 3);
+    final after = dragged.finalRow.letters;
+    expect(after[0], before[3]);
+    expect(after[3], before[0]);
+    expect(after.substring(1, 3), before.substring(1, 3), reason: 'the squares between stay put');
+    expect(after.substring(4), before.substring(4));
+
+    // Tapping two squares is the same swap, and it can be undone.
+    final swapped = b.swap(finalRowId, 1, 6);
+    expect(swapped.finalRow.letters[1], before[6]);
+    expect(swapped.finalRow.letters[6], before[1]);
+    expect(swapped.undoLast().finalRow.letters, before);
+  });
+
+  test('a swap leaves blank squares and the same square alone', () {
+    var b = solve(Board.start(samplePuzzle()), 1); // only J A are in; the rest are blank
+    final before = b.finalRow.letters;
+    expect(before.contains(' '), isTrue);
+    expect(b.swap(finalRowId, 0, before.indexOf(' ')).finalRow.letters, before);
+    expect(b.swap(finalRowId, 0, 0).finalRow.letters, before);
+    expect(b.swap(finalRowId, 0, 99).finalRow.letters, before);
+  });
 }

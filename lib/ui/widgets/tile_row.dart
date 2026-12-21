@@ -165,7 +165,17 @@ class TileRow extends StatefulWidget {
     this.hintTick = 0,
     this.onFixed,
     this.waveOnShow = false,
+    this.swapMode = false,
+    this.selected,
   });
+
+  /// The row is played by swapping: a letter dragged onto another trades
+  /// places with it, and nothing else moves (the final answer).
+  final bool swapMode;
+
+  /// The square picked for a swap by tapping, lifted and glowing until the
+  /// second one is tapped.
+  final int? selected;
 
   /// Already solved when shown (the results): its squares pop in a wave as it appears.
   final bool waveOnShow;
@@ -382,8 +392,8 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
                   circled: square < widget.row.circles.length && widget.row.circles[square],
                   blink: _blinking && _dragFrom == null && square == widget.formed ? _blink : null,
                   solved: widget.row.solved,
-                  lifted: dragging || hinted,
-                  glow: hinted,
+                  lifted: dragging || hinted || widget.selected == square,
+                  glow: hinted || widget.selected == square,
                   fixed: widget.row.fixed.contains(square) && !widget.row.solved,
                   pressed: _pressed == square && _dragFrom == null,
                 ),
@@ -511,6 +521,13 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
   List<int> _previewOrder() {
     final from = _dragFrom, to = _dragTo;
     if (from == null || to == null) return widget.row.order;
+    if (widget.swapMode) {
+      final r = widget.row;
+      if (r.fixed.contains(from) || r.fixed.contains(to) || r.letters[to] == ' ') return r.order;
+      return [...r.order]
+        ..[from] = r.order[to]
+        ..[to] = r.order[from];
+    }
     return widget.row.movedAround(from, to);
   }
 
