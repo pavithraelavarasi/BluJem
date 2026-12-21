@@ -11,12 +11,15 @@ import '../theme.dart';
 /// Where each square of a row sits, in groups, wrapped onto more lines when
 /// the squares would otherwise be too small to tap.
 class TileLayout {
-  TileLayout._(this.positions, this.size, this.width, this.height);
+  TileLayout._(this.positions, this.size, this.width, this.height, [double? tileHeight]) : tileHeight = tileHeight ?? size;
 
   final List<Offset> positions;
   final double size;
   final double width;
   final double height;
+
+  /// How tall each square is: [size] unless the row asks for taller ones.
+  final double tileHeight;
 
   static const double minSize = 34;
 
@@ -32,11 +35,12 @@ class TileLayout {
     double maxSize = 56,
     int sizeFor = 0,
     List<int> breaks = const [],
+    double heightFactor = 1,
   }) {
     if (breaks.isNotEmpty && maxWidth / _units(groups) < maxSize) {
       final split = splitAt(groups, breaks);
       final size = min(maxSize, maxWidth / split.map(_units).reduce(max));
-      if (size >= minSize) return _place(split, size, maxWidth);
+      if (size >= minSize) return _place(split, size, maxWidth, heightFactor);
     }
     for (var lines = 1; lines <= max(1, groups.length); lines++) {
       final split = _split(groups, lines);
@@ -46,9 +50,9 @@ class TileLayout {
         lines == 1 && sizeFor > total ? _units([sizeFor]) : 0.0,
       );
       final size = min(maxSize, maxWidth / widest);
-      if (size >= minSize || lines == groups.length) return _place(split, size, maxWidth);
+      if (size >= minSize || lines == groups.length) return _place(split, size, maxWidth, heightFactor);
     }
-    return _place([groups], min(maxSize, maxWidth / _units(groups)), maxWidth);
+    return _place([groups], min(maxSize, maxWidth / _units(groups)), maxWidth, heightFactor);
   }
 
   /// Squares plus the gaps: a little between squares, more between groups.
@@ -57,13 +61,14 @@ class TileLayout {
     return squares * 1.08 + (groups.length - 1) * 0.5;
   }
 
-  static TileLayout _place(List<List<int>> lines, double size, double maxWidth) {
+  static TileLayout _place(List<List<int>> lines, double size, double maxWidth, [double heightFactor = 1]) {
     final out = <Offset>[];
+    final tall = size * heightFactor;
     final lineGap = size * 0.3;
     for (var l = 0; l < lines.length; l++) {
       final width = _units(lines[l]) * size - size * 0.08;
       var x = (maxWidth - width) / 2;
-      final y = l * (size + lineGap);
+      final y = l * (tall + lineGap);
       for (var g = 0; g < lines[l].length; g++) {
         for (var i = 0; i < lines[l][g]; i++) {
           out.add(Offset(x, y));
@@ -72,7 +77,7 @@ class TileLayout {
         x += size * 0.5;
       }
     }
-    return TileLayout._(out, size, maxWidth, lines.length * size + (lines.length - 1) * lineGap);
+    return TileLayout._(out, size, maxWidth, lines.length * tall + (lines.length - 1) * lineGap, tall);
   }
 
   /// [groups] broken into lines after each count of groups in [breaks].
@@ -111,7 +116,7 @@ class TileLayout {
   /// Whether [point] is on a square, or within [slack] of one.
   bool hitsTile(Offset point, {double slack = 0}) {
     for (final p in positions) {
-      if (Rect.fromLTWH(p.dx, p.dy, size, size).inflate(slack).contains(point)) return true;
+      if (Rect.fromLTWH(p.dx, p.dy, size, tileHeight).inflate(slack).contains(point)) return true;
     }
     return false;
   }
@@ -121,7 +126,7 @@ class TileLayout {
     var best = 0;
     var bestDistance = double.infinity;
     for (var i = 0; i < positions.length; i++) {
-      final c = positions[i] + Offset(size / 2, size / 2);
+      final c = positions[i] + Offset(size / 2, tileHeight / 2);
       final d = (c.dx - point.dx).abs() + (c.dy - point.dy).abs() * 3;
       if (d < bestDistance) {
         bestDistance = d;
@@ -157,6 +162,7 @@ class TileRow extends StatefulWidget {
     this.answerText,
     this.maxTile = 56,
     this.sizeFor = 0,
+    this.heightFactor = 1,
     this.semanticLabel,
     this.onMiss,
     this.shuffleTick = 0,
@@ -203,6 +209,9 @@ class TileRow extends StatefulWidget {
   /// The final answer as printed, for its quotes and apostrophes.
   final String? answerText;
   final double maxTile;
+
+  /// Squares this many times taller than wide.
+  final double heightFactor;
 
   /// Size the squares as if the row had this many letters, so a set of rows
   /// of different lengths share one square size.
@@ -349,6 +358,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
           maxSize: widget.maxTile,
           sizeFor: widget.sizeFor,
           breaks: widget.lineBreaks,
+          heightFactor: widget.heightFactor,
         );
         if (layout.positions.length != widget.row.length) return const SizedBox.shrink();
         _layout = layout;
@@ -364,7 +374,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
           if (dragging && _finger != null) {
             // A wrapped row lets the letter travel between lines with the finger.
             // Lifted well above the finger so the letter is never under it.
-            final dy = multiLine ? _finger!.dy - layout.size * 1.5 : pos.dy - layout.size * 1.0;
+            final dy = multiLine ? _finger!.dy - layout.tileHeight * 1.5 : pos.dy - layout.tileHeight * 1.0;
             pos = Offset(_finger!.dx - layout.size / 2, dy);
           }
           final letter = widget.row.pool[poolIndex];
@@ -382,7 +392,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
               left: pos.dx,
               top: pos.dy,
               width: layout.size,
-              height: layout.size,
+              height: layout.tileHeight,
               child: _WavePop(
                 wave: _wave,
                 at: () => _waveAt(square),

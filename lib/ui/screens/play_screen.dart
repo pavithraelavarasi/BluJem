@@ -618,7 +618,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
               AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOut,
-                height: board.allWordsSolved ? 204 : 138,
+                height: board.allWordsSolved ? 214 : 118,
                 child: PageView.builder(
                   controller: _wordPager,
                   // A dragged letter floats above the finger, over the page edge.
@@ -822,6 +822,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
           answerText: puzzle.finalShapeText,
           lineBreaks: puzzle.finalLineBreaks,
           maxTile: 52,
+          heightFactor: 1.25,
           semanticLabel: board.finalRow.solved
               ? 'Final answer, solved'
               : 'Final answer${active == finalRowId ? ', active' : ''}',
@@ -979,6 +980,7 @@ class _WordRowState extends State<_WordRow> with SingleTickerProviderStateMixin 
                 child: TileRow(
                   row: widget.row,
                   maxTile: 64,
+                  heightFactor: 1.35,
                   color: widget.color,
                   groups: [widget.row.length],
                   sizeFor: widget.sizeFor,
