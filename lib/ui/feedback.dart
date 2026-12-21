@@ -188,9 +188,11 @@ Future<void> winBuzz() async {
   }
 }
 
-/// Calls back on a firm shake: past 2.4 g, and once per 1.2 s however long
-/// the hand keeps going, so one shake is one reshuffle. Phones only, unless
-/// [events] is given (tests).
+/// Calls back once a firm shake has STOPPED: the hand went past 2.4 g, then
+/// the phone came to rest for [settle]. Acting at the first jolt meant the
+/// letters moved while the phone was still moving, where nobody could see
+/// them. One shake is one reshuffle, and not again for 1.2 s. Phones only,
+/// unless [events] is given (tests).
 class ShakeDetector {
   ShakeDetector(this.onShake, {this.events, DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
 
@@ -202,8 +204,18 @@ class ShakeDetector {
   StreamSubscription<AccelerometerEvent>? _sub;
   DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// A shake has begun and has not been acted on yet.
+  bool _shaking = false;
+  DateTime _lastHard = DateTime.fromMillisecondsSinceEpoch(0);
+
   static const force = 2.4;
   static const gap = Duration(milliseconds: 1200);
+
+  /// How long the phone must be still before the shake counts as over.
+  static const settle = Duration(milliseconds: 400);
+
+  /// "Still": the pull of gravity alone, give or take, in g.
+  static const calmLow = 0.6, calmHigh = 1.5;
 
   static bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
@@ -212,7 +224,14 @@ class ShakeDetector {
     _sub = (events ?? accelerometerEventStream(samplingPeriod: SensorInterval.uiInterval)).listen((e) {
       final g = sqrt(e.x * e.x + e.y * e.y + e.z * e.z) / 9.80665;
       final now = _clock();
-      if (g > force && now.difference(_last) > gap) {
+      if (g > force) {
+        // Part of a shake, unless it is the tail of the last one.
+        if (now.difference(_last) > gap) {
+          _shaking = true;
+          _lastHard = now;
+        }
+      } else if (_shaking && g >= calmLow && g <= calmHigh && now.difference(_lastHard) >= settle) {
+        _shaking = false;
         _last = now;
         onShake();
       }
@@ -222,5 +241,6 @@ class ShakeDetector {
   void stop() {
     _sub?.cancel();
     _sub = null;
+    _shaking = false;
   }
 }

@@ -205,7 +205,7 @@ void main() {
     await pump(tester, rowWith(row('ARJA'), 1));
     await tester.pump(const Duration(milliseconds: 40));
     expect(offsetOf().abs(), greaterThan(0), reason: 'the word jiggles');
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 900));
     expect(offsetOf(), 0, reason: 'and settles');
 
     final solved = RowState(id: 1, answer: 'AJAR', pool: 'AJAR', order: const [0, 1, 2, 3], solved: true);

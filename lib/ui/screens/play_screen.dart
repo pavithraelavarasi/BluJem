@@ -152,8 +152,9 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   /// Goes up with each shake, for the rows to jiggle.
   int _shuffleTick = 0;
 
-  /// A shake: every unsolved word jumbled again — felt (a double buzz), seen
-  /// (the words jiggle and their letters glide) and said (a short note).
+  /// A shake, once the phone has come to rest: every unsolved word jumbled
+  /// again — felt (a double buzz), seen (the words jiggle and their letters
+  /// glide, while the phone is still so they can be watched) and said (a note).
   void _onShake() {
     if (_asking) return;
     unawaited(_shakeMix());
@@ -281,14 +282,10 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     icon: Icons.shuffle_rounded,
     title: 'Mixing costs points',
     body:
-        'Each mix of the letters (the Mix button, or shaking the phone) takes '
+        'Each time you shake the phone to mix the letters it takes '
         '${GameController.shufflePoints} points off, up to ${GameController.shuffleMax} a puzzle.',
     go: 'Mix the letters',
   );
-
-  Future<void> _mixRow(int rowId) async {
-    if (await _okToShuffle()) game.shuffleRow(rowId);
-  }
 
   void _goToPage(int page) =>
       _pages.animateToPage(page, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
@@ -619,7 +616,6 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                 target: active,
                 onResults: _showResults,
                 onHint: (r) => unawaited(_hint(r)),
-                onMix: (r) => unawaited(_mixRow(r)),
               ),
             ],
           ),
@@ -1124,13 +1120,11 @@ class _ActionBar extends StatelessWidget {
     required this.target,
     required this.onResults,
     required this.onHint,
-    required this.onMix,
   });
   final GameController game;
   final int? target;
   final VoidCallback onResults;
   final void Function(int rowId) onHint;
-  final void Function(int rowId) onMix;
 
   @override
   Widget build(BuildContext context) {
@@ -1159,7 +1153,6 @@ class _ActionBar extends StatelessWidget {
             quiet: true,
             onPressed: t == null || game.hinting ? null : () => onHint(t),
           ),
-          _GameButton(icon: Icons.shuffle_rounded, label: 'Mix', onPressed: t == null ? null : () => onMix(t)),
           _GameButton(
             icon: Icons.restart_alt_rounded,
             label: 'Reset',

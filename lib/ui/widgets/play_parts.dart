@@ -662,7 +662,7 @@ Future<void> showHowToPlay(BuildContext context, {required bool pointsOn}) => sh
             const _Rule(
               icon: Icons.shuffle_rounded,
               text:
-                  'Mixing the letters (the Mix button, or shaking the phone) takes '
+                  'Shake the phone to mix the unsolved letters again. Each shake takes '
                   '${GameController.shufflePoints} points off each time, up to ${GameController.shuffleMax} a puzzle.',
             ),
             const SizedBox(height: 12),

@@ -226,7 +226,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
   /// The jiggle after a shake.
   late final AnimationController _jiggle = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 520),
+    duration: const Duration(milliseconds: 900),
   );
 
   /// Letters glide (with a little bounce) rather than snap, just after a shake.
@@ -366,7 +366,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
               // than a tap's, so the help is seen.
               duration: dragging
                   ? Duration.zero
-                  : (hinting ? TileRow.hintMove : Duration(milliseconds: _gliding ? 480 : 180)),
+                  : (hinting ? TileRow.hintMove : Duration(milliseconds: _gliding ? 650 : 180)),
               curve: _gliding || hinted ? Curves.easeOutBack : Curves.easeOutCubic,
               left: pos.dx,
               top: pos.dy,
@@ -494,7 +494,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
                   // A few quick side-to-side shakes that settle, like a shaken tray.
                   builder: (_, child) {
                     final t = _jiggle.value;
-                    final dx = t == 0 || t == 1 ? 0.0 : sin(t * pi * 6) * (1 - t) * layout.size * 0.18;
+                    final dx = t == 0 || t == 1 ? 0.0 : sin(t * pi * 8) * (1 - t) * layout.size * 0.24;
                     return Transform.translate(offset: Offset(dx, 0), child: child);
                   },
                   child: Stack(clipBehavior: Clip.none, children: children),
