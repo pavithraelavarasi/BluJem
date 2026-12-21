@@ -1157,21 +1157,6 @@ class _MoreMenu extends StatelessWidget {
         switch (v) {
           case 'sound':
             feedback.toggleMuted();
-          case 'sheet':
-            showWholeSheet(context, game.puzzle);
-          case 'reset':
-            final ok = await showDialog<bool>(
-              context: context,
-              builder: (c) => AlertDialog(
-                title: const Text('Reset puzzle?'),
-                content: const Text('Every letter goes back as printed and the clock starts over.'),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-                  TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Reset')),
-                ],
-              ),
-            );
-            if (ok == true) game.resetPuzzle();
           case 'answers':
             if (await confirmShowAnswers(context)) unawaited(game.showAnswers());
           case 'share':
@@ -1186,11 +1171,6 @@ class _MoreMenu extends StatelessWidget {
             title: Text(feedback.muted ? 'Turn sound on' : 'Turn sound off'),
           ),
         ),
-        if (playing)
-          const PopupMenuItem(
-            value: 'sheet',
-            child: ListTile(leading: Icon(Icons.description_outlined), title: Text('View printed sheet')),
-          ),
         if (playing && !game.completed && (game.earnsHalf || game.playedBefore))
           const PopupMenuItem(
             value: 'answers',
@@ -1200,11 +1180,6 @@ class _MoreMenu extends StatelessWidget {
           const PopupMenuItem(
             value: 'share',
             child: ListTile(leading: Icon(Icons.ios_share_rounded), title: Text('Share your win')),
-          ),
-        if (playing)
-          const PopupMenuItem(
-            value: 'reset',
-            child: ListTile(leading: Icon(Icons.restart_alt_rounded), title: Text('Reset puzzle…')),
           ),
       ],
     );
