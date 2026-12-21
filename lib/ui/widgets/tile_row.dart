@@ -695,17 +695,22 @@ class _Tile extends StatelessWidget {
                   if (glow) BoxShadow(color: p.cursor.withValues(alpha: 0.55), blurRadius: 16, spreadRadius: 2),
                 ],
         ),
+        // The letter sits in the upper, square part of a taller box; the rest
+        // below it is room to hold the box by.
         child: Stack(
-          alignment: Alignment.center,
+          alignment: Alignment.topCenter,
           children: [
             // A circled letter, as printed: a dark circle inside the square.
             if (circled)
-              Container(
-                width: size * 0.8,
-                height: size * 0.8,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: p.tileInk.withValues(alpha: 0.75), width: 1.8),
+              Padding(
+                padding: EdgeInsets.only(top: size * 0.1),
+                child: Container(
+                  width: size * 0.8,
+                  height: size * 0.8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: p.tileInk.withValues(alpha: 0.75), width: 1.8),
+                  ),
                 ),
               ),
             if (fixed)
@@ -719,15 +724,18 @@ class _Tile extends StatelessWidget {
                 ),
               ),
             if (!empty)
-              FadeTransition(
-                opacity: blink ?? kAlwaysCompleteAnimation,
-                child: Text(
-                  letter,
-                  style: TextStyle(
-                    fontSize: size * 0.54,
-                    fontWeight: FontWeight.w700,
-                    color: next ? p.cursor : p.tileInk,
-                    height: 1,
+              Padding(
+                padding: EdgeInsets.only(top: size * 0.23),
+                child: FadeTransition(
+                  opacity: blink ?? kAlwaysCompleteAnimation,
+                  child: Text(
+                    letter,
+                    style: TextStyle(
+                      fontSize: size * 0.54,
+                      fontWeight: FontWeight.w700,
+                      color: next ? p.cursor : p.tileInk,
+                      height: 1,
+                    ),
                   ),
                 ),
               ),
