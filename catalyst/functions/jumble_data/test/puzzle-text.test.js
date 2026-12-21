@@ -28,6 +28,8 @@ test('a label before the answer boxes is ignored; gaps and punctuation stay', ()
 	assert.equal(onlyBoxes('Final answer: □ □□□□□□□□ □□□□□□'), '□ □□□□□□□□ □□□□□□');
 	assert.equal(onlyBoxes('"□□□ □□□, □□!"'), '"□□□ □□□, □□!"');
 	assert.equal(onlyBoxes('Answer - □□□-□□□ (6 letters)'), '□□□-□□□');
+	assert.equal(onlyBoxes('Final answer: “□□” □□□□□□□□□□□'), '“□□” □□□□□□□□□□□');
+	assert.equal(onlyBoxes('Answer: "□□□" blah'), '"□□□"');
 	const p = parsePuzzleText('UNno\nYLsyl\nhITnLP\nglUdBOl\nFinal answer: □□□□□ □□ □□□□', 4);
 	assert.equal(p.pattern.text, '□□□□□ □□ □□□□');
 	assert.deepEqual(p.pattern.groups, [5, 2, 4]);

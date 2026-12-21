@@ -363,7 +363,8 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
           var pos = layout.positions[square];
           if (dragging && _finger != null) {
             // A wrapped row lets the letter travel between lines with the finger.
-            final dy = multiLine ? _finger!.dy - layout.size / 2 : pos.dy - layout.size * 0.12;
+            // Lifted well above the finger so the letter is never under it.
+            final dy = multiLine ? _finger!.dy - layout.size * 1.5 : pos.dy - layout.size * 1.0;
             pos = Offset(_finger!.dx - layout.size / 2, dy);
           }
           final letter = widget.row.pool[poolIndex];

@@ -43,7 +43,11 @@ function onlyBoxes(line) {
 	const head = chars.slice(0, first).join('');
 	const tail = chars.slice(last + 1).join('');
 	const words = /[A-Za-z0-9]/;
-	return ((words.test(head) ? '' : head) + chars.slice(first, last + 1).join('') + (words.test(tail) ? '' : tail)).trim();
+	// A label ("Final answer: ") goes, but a quote or bracket opening the
+	// answer, or closing it after the last box, belongs to the answer.
+	const opener = (head.match(/[“"'‘(\[«]+$/) || [''])[0];
+	const closer = (tail.match(/^[”"'’)\]»]+/) || [''])[0];
+	return ((words.test(head) ? opener : head) + chars.slice(first, last + 1).join('') + (words.test(tail) ? closer : tail)).trim();
 }
 
 /** Every answer line of [pattern] with only its boxes (see onlyBoxes). */

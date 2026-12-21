@@ -618,9 +618,11 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
               AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOut,
-                height: board.allWordsSolved ? 214 : 118,
+                height: board.allWordsSolved ? 204 : 138,
                 child: PageView.builder(
                   controller: _wordPager,
+                  // A dragged letter floats above the finger, over the page edge.
+                  clipBehavior: Clip.none,
                   onPageChanged: _onWordPage,
                   itemCount: board.words.length + (board.allWordsSolved ? 1 : 0),
                   itemBuilder: (context, i) =>
@@ -756,7 +758,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       );
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 0),
       child: AnimatedSwitcher(duration: const Duration(milliseconds: 450), child: child),
     );
   }
@@ -799,7 +801,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     final board = game.board;
     final puzzle = game.puzzle;
     return Align(
-      alignment: Alignment.center,
+      alignment: Alignment.topCenter,
       child: _FinalCard(
         ready: _finalReady,
         active: active == finalRowId,
@@ -819,7 +821,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
           selected: _swapFrom,
           answerText: puzzle.finalShapeText,
           lineBreaks: puzzle.finalLineBreaks,
-          maxTile: 44,
+          maxTile: 52,
           semanticLabel: board.finalRow.solved
               ? 'Final answer, solved'
               : 'Final answer${active == finalRowId ? ', active' : ''}',
@@ -840,7 +842,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     final board = game.board;
     final w = board.words[i];
     return Align(
-      alignment: Alignment.center,
+      alignment: Alignment.topCenter,
       child: KeyedSubtree(
         key: _rowKeys.putIfAbsent(w.id, GlobalKey.new),
         child: _WordRow(
@@ -963,7 +965,7 @@ class _WordRowState extends State<_WordRow> with SingleTickerProviderStateMixin 
             bottom: BorderSide(color: p.paper, width: 3),
           ),
         ),
-        padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
+        padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
         child: AnimatedBuilder(
           animation: _pop,
           // The letters pop 1 → 1.04 → 1 when the word comes right; the band stays put.
@@ -972,10 +974,11 @@ class _WordRowState extends State<_WordRow> with SingleTickerProviderStateMixin 
           // right edge only fills with a check once the word is right.
           child: Row(
             children: [
-              const SizedBox(width: 36),
+              const SizedBox(width: 4),
               Expanded(
                 child: TileRow(
                   row: widget.row,
+                  maxTile: 64,
                   color: widget.color,
                   groups: [widget.row.length],
                   sizeFor: widget.sizeFor,
