@@ -127,6 +127,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       if (mounted) game.boardShown();
     });
     _congratulated = game.completed;
+    _wordPage = _firstOpenWord();
     _finalReady = _isFinalReady;
     _solvedWords = game.started ? game.board.words.where((w) => w.solved).length : 0;
     _solvedIds = game.started
@@ -303,12 +304,15 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   int _firstOpenWord() {
     final words = game.started ? game.board.words : const <RowState>[];
     final at = words.indexWhere((w) => !w.solved);
-    return at < 0 ? 0 : at;
+    // All four in: the answer page.
+    return at < 0 ? words.length : at;
   }
 
   /// Slides the pager to word [id] if it is not the one showing.
   void _showWord(int id) {
-    final at = game.board.words.indexWhere((w) => w.id == id);
+    final words = game.board.words;
+    // The answer is the page after the last word, there once the four are in.
+    final at = id == finalRowId && game.board.allWordsSolved ? words.length : words.indexWhere((w) => w.id == id);
     if (at < 0 || at == _wordPage || !_wordPager.hasClients) return;
     unawaited(_wordPager.animateToPage(at, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic));
   }
@@ -322,7 +326,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       final from = words.indexWhere((w) => w.id == solvedId);
       final order = [for (var i = 1; i <= words.length; i++) (from + i) % words.length];
       final next = order.where((i) => !words[i].solved).firstOrNull;
-      if (next != null) _showWord(words[next].id);
+      // Every word in: on to the answer.
+      _showWord(next == null ? finalRowId : words[next].id);
     });
   }
 
@@ -330,7 +335,11 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     final words = game.board.words;
     setState(() {
       _wordPage = page;
-      if (page < words.length && !words[page].solved) _focus = words[page].id;
+      if (page >= words.length) {
+        _focus = finalRowId;
+      } else if (!words[page].solved) {
+        _focus = words[page].id;
+      }
     });
     feedback.notePageTurn();
   }
@@ -604,17 +613,21 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
               _wordDots(context),
               const SizedBox(height: 4),
               // One word at a time. The next slides in from the right once a
-              // word is solved; swipe either way to visit any.
-              SizedBox(
-                height: 118,
+              // word is solved; swipe either way to visit any. The final answer
+              // comes last, as one more page, once the four words are in.
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOut,
+                height: board.allWordsSolved ? 214 : 118,
                 child: PageView.builder(
                   controller: _wordPager,
                   onPageChanged: _onWordPage,
-                  itemCount: board.words.length,
-                  itemBuilder: (context, i) => _wordPageAt(context, i, active, longest),
+                  itemCount: board.words.length + (board.allWordsSolved ? 1 : 0),
+                  itemBuilder: (context, i) =>
+                      i < board.words.length ? _wordPageAt(context, i, active, longest) : _finalPage(context, active),
                 ),
               ),
-              if (puzzle.finalClue.trim().isNotEmpty)
+              if (board.allWordsSolved && puzzle.finalClue.trim().isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
                   child: Text(
@@ -625,42 +638,6 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                     style: clueStyle(p),
                   ),
                 ),
-              const SizedBox(height: 6),
-              Padding(
-                padding: EdgeInsets.zero,
-                child: _FinalCard(
-                  ready: _finalReady,
-                  active: active == finalRowId,
-                  solved: board.finalRow.solved,
-                  child: TileRow(
-                    row: board.finalRow,
-                    color: p.accent,
-                    groups: puzzle.finalGroups,
-                    formed: board.formedIn(finalRowId),
-                    hintTile: game.lastHint?.rowId == finalRowId ? game.lastHint!.tile : null,
-                    hintTick: game.lastHint?.rowId == finalRowId ? game.lastHint!.tick : 0,
-                    enabled: !game.completed,
-                    // Swapped, not slid: tap one letter and another, or drag one
-                    // onto another. No cursor: any square can go first.
-                    showCursor: false,
-                    swapMode: true,
-                    selected: _swapFrom,
-                    answerText: puzzle.finalShapeText,
-                    lineBreaks: puzzle.finalLineBreaks,
-                    maxTile: 44,
-                    semanticLabel: board.finalRow.solved
-                        ? 'Final answer, solved'
-                        : 'Final answer${active == finalRowId ? ', active' : ''}',
-                    onTap: _tapFinal,
-                    onDrag: (a, b) {
-                      setState(() => _swapFrom = null);
-                      _act(finalRowId, () => game.dragLetter(finalRowId, a, b));
-                    },
-                    onMiss: () => _focusRow(finalRowId),
-                    onFixed: _fixedLetter,
-                  ),
-                ),
-              ),
               const SizedBox(height: 8),
               _ActionBar(game: game, onResults: _showResults),
             ],
@@ -789,28 +766,72 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   Widget _wordDots(BuildContext context) {
     final p = context.palette;
     final words = game.board.words;
+    final answer = game.board.allWordsSolved;
+    Widget dot(int i, Color color, bool done, VoidCallback onTap) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          width: i == _wordPage ? 26 : 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: done ? color : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: done ? color : p.inkFaint, width: 2),
+          ),
+        ),
+      ),
+    );
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        for (var i = 0; i < words.length; i++)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _showWord(words[i].id),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                width: i == _wordPage ? 26 : 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: words[i].solved ? p.rowColor(i) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: words[i].solved ? p.rowColor(i) : p.inkFaint, width: 2),
-                ),
-              ),
-            ),
-          ),
+        for (var i = 0; i < words.length; i++) dot(i, p.rowColor(i), words[i].solved, () => _showWord(words[i].id)),
+        if (answer) dot(words.length, p.accent, game.board.finalRow.solved, () => _showWord(finalRowId)),
       ],
+    );
+  }
+
+  /// The final answer, the last page: the circled letters, swapped into place.
+  Widget _finalPage(BuildContext context, int? active) {
+    final p = context.palette;
+    final board = game.board;
+    final puzzle = game.puzzle;
+    return Align(
+      alignment: Alignment.center,
+      child: _FinalCard(
+        ready: _finalReady,
+        active: active == finalRowId,
+        solved: board.finalRow.solved,
+        child: TileRow(
+          row: board.finalRow,
+          color: p.accent,
+          groups: puzzle.finalGroups,
+          formed: board.formedIn(finalRowId),
+          hintTile: game.lastHint?.rowId == finalRowId ? game.lastHint!.tile : null,
+          hintTick: game.lastHint?.rowId == finalRowId ? game.lastHint!.tick : 0,
+          enabled: !game.completed,
+          // Swapped, not slid: tap one letter and another, or drag one onto
+          // another. No cursor: any square can go first.
+          showCursor: false,
+          swapMode: true,
+          selected: _swapFrom,
+          answerText: puzzle.finalShapeText,
+          lineBreaks: puzzle.finalLineBreaks,
+          maxTile: 44,
+          semanticLabel: board.finalRow.solved
+              ? 'Final answer, solved'
+              : 'Final answer${active == finalRowId ? ', active' : ''}',
+          onTap: _tapFinal,
+          onDrag: (a, b) {
+            setState(() => _swapFrom = null);
+            _act(finalRowId, () => game.dragLetter(finalRowId, a, b));
+          },
+          onMiss: () => _focusRow(finalRowId),
+          onFixed: _fixedLetter,
+        ),
+      ),
     );
   }
 
