@@ -386,6 +386,16 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                 const SizedBox(width: 6),
               ],
               if (playing) ClockChip(game: game),
+              if (playing && !game.completed)
+                IconButton(
+                  tooltip: 'Hint',
+                  // Its own buzz and chime come with the hint.
+                  onPressed: game.hinting || game.hintTarget(_focus) == null
+                      ? null
+                      : () => unawaited(_hint(game.hintTarget(_focus)!)),
+                  icon: const Icon(Icons.lightbulb_rounded),
+                  color: context.palette.accent,
+                ),
               IconButton(
                 tooltip: 'How to play',
                 onPressed: () => showHowToPlay(context, pointsOn: game.scores.available && !game.playedBefore),
@@ -611,12 +621,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                 ),
               ),
               const SizedBox(height: 8),
-              _ActionBar(
-                game: game,
-                target: active,
-                onResults: _showResults,
-                onHint: (r) => unawaited(_hint(r)),
-              ),
+              _ActionBar(game: game, onResults: _showResults),
             ],
           ),
         ),
@@ -1114,119 +1119,24 @@ class _PagerBar extends StatelessWidget {
   }
 }
 
+/// Nothing under the board while playing — Hint is the bulb up top, and a
+/// letter is taken back by tapping it. Once the puzzle is done, the way back
+/// to the results.
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({
-    required this.game,
-    required this.target,
-    required this.onResults,
-    required this.onHint,
-  });
+  const _ActionBar({required this.game, required this.onResults});
   final GameController game;
-  final int? target;
   final VoidCallback onResults;
-  final void Function(int rowId) onHint;
 
   @override
   Widget build(BuildContext context) {
-    if (game.completed) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-        child: FilledButton.icon(
-          onPressed: onResults,
-          icon: const Icon(Icons.emoji_events_rounded),
-          label: const Text('See results'),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-        ),
-      );
-    }
-    final t = target;
+    if (!game.completed) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _GameButton(icon: Icons.undo_rounded, label: 'Undo', onPressed: game.board.canUndo ? game.undo : null),
-          _GameButton(
-            icon: Icons.lightbulb_rounded,
-            label: 'Hint',
-            // Its own buzz and chime: no button tick on top.
-            quiet: true,
-            onPressed: t == null || game.hinting ? null : () => onHint(t),
-          ),
-          _GameButton(
-            icon: Icons.restart_alt_rounded,
-            label: 'Reset',
-            onPressed: t == null ? null : () => game.resetRow(t),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A chunky rounded key with its label underneath, that sinks when pressed.
-class _GameButton extends StatefulWidget {
-  const _GameButton({required this.icon, required this.label, required this.onPressed, this.quiet = false});
-  final IconData icon;
-  final String label;
-  final VoidCallback? onPressed;
-
-  /// No tick of its own: the action brings its own feedback.
-  final bool quiet;
-
-  @override
-  State<_GameButton> createState() => _GameButtonState();
-}
-
-class _GameButtonState extends State<_GameButton> {
-  bool _down = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final on = widget.onPressed != null;
-    final face = p.card;
-    final edge = p.rule;
-    final ink = on ? p.ink : p.inkFaint;
-    return Semantics(
-      button: true,
-      enabled: on,
-      label: widget.label,
-      child: GestureDetector(
-        onTapDown: on ? (_) => setState(() => _down = true) : null,
-        onTapCancel: () => setState(() => _down = false),
-        onTapUp: on
-            ? (_) {
-                setState(() => _down = false);
-                if (!widget.quiet) HapticFeedback.selectionClick();
-                widget.onPressed!();
-              }
-            : null,
-        child: ExcludeSemantics(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 80),
-                width: 60,
-                height: 46,
-                margin: EdgeInsets.only(top: _down ? 3 : 0, bottom: _down ? 0 : 3),
-                decoration: BoxDecoration(
-                  color: on ? face : p.sunken,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: on ? edge : p.rule, width: 1.5),
-                  boxShadow: on && !_down ? [BoxShadow(color: edge, offset: const Offset(0, 3))] : null,
-                ),
-                child: Icon(widget.icon, color: ink, size: 24),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                widget.label,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ink),
-              ),
-            ],
-          ),
-        ),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: FilledButton.icon(
+        onPressed: onResults,
+        icon: const Icon(Icons.emoji_events_rounded),
+        label: const Text('See results'),
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
       ),
     );
   }
