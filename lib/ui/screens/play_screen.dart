@@ -255,6 +255,10 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
         Navigator.of(context).maybePop();
         widget.onOpenLeaderboard();
       },
+      // Done leaves the puzzle for the list, not back to the finished board.
+      onDone: () {
+        if (mounted) Navigator.of(context).maybePop();
+      },
     );
   }
 

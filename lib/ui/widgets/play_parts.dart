@@ -868,6 +868,7 @@ Future<void> showCompletionSheet(
   GameController game, {
   required int streak,
   required VoidCallback onLeaderboard,
+  VoidCallback? onDone,
 }) => showModalBottomSheet(
   context: context,
   isScrollControlled: true,
@@ -875,7 +876,7 @@ Future<void> showCompletionSheet(
     children: [
       ListenableBuilder(
         listenable: game,
-        builder: (context, _) => _CompletionBody(game: game, streak: streak, onLeaderboard: onLeaderboard),
+        builder: (context, _) => _CompletionBody(game: game, streak: streak, onLeaderboard: onLeaderboard, onDone: onDone),
       ),
       // A last shower of confetti over the results of a puzzle cracked.
       if (!game.board.finalRow.revealed) const Positioned.fill(child: ConfettiBurst(cannons: false)),
@@ -884,10 +885,13 @@ Future<void> showCompletionSheet(
 );
 
 class _CompletionBody extends StatelessWidget {
-  const _CompletionBody({required this.game, required this.streak, required this.onLeaderboard});
+  const _CompletionBody({required this.game, required this.streak, required this.onLeaderboard, this.onDone});
   final GameController game;
   final int streak;
   final VoidCallback onLeaderboard;
+
+  /// "Done": after the sheet closes, e.g. on to the puzzle list.
+  final VoidCallback? onDone;
 
   @override
   Widget build(BuildContext context) {
@@ -1022,7 +1026,13 @@ class _CompletionBody extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
+            OutlinedButton(
+              onPressed: () {
+                Navigator.pop(context);
+                onDone?.call();
+              },
+              child: const Text('Done'),
+            ),
           ],
         ),
       ),
