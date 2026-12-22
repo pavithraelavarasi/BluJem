@@ -618,7 +618,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
               AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOut,
-                height: board.allWordsSolved ? 214 : 108,
+                height: board.allWordsSolved ? 184 : 108,
                 child: PageView.builder(
                   controller: _wordPager,
                   // A dragged letter floats above the finger, over the page edge.
@@ -1133,29 +1133,6 @@ class _FinalCardState extends State<_FinalCard> with SingleTickerProviderStateMi
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          child: widget.ready
-              ? Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    decoration: BoxDecoration(color: p.ink, borderRadius: BorderRadius.circular(20)),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.auto_awesome_rounded, size: 16, color: p.accent),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Final answer ready!',
-                          style: TextStyle(color: p.paper, fontWeight: FontWeight.w700, fontSize: 14),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : const SizedBox(width: double.infinity),
-        ),
         // A full-width band like the words', in the answer's yellow. When it is
         // ready its letters breathe a little bigger three times.
         AnimatedContainer(
