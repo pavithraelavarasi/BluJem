@@ -653,7 +653,7 @@ class _Tile extends StatelessWidget {
   /// Put right by a hint: four screws hold it, and it will not move.
   final bool fixed;
 
-  /// The hint is landing now: screws fly in and a padlock snaps shut.
+  /// The hint is landing now: screws fly in and lock it.
   final bool screwIn;
   final double size;
   final Color color;
@@ -749,10 +749,10 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// A hinted letter locked in place: four screws in its corners and a padlock.
+/// A hinted letter locked in place: four screws in its corners.
 /// When the hint lands the screws fly in from anywhere on the screen, curving
 /// and spinning, each with a whoosh, and bite home with a clunk; then the
-/// padlock snaps shut with a golden glint.
+/// box locks with a golden glint and a chime.
 class _Screws extends StatefulWidget {
   const _Screws({super.key, required this.size, required this.animate});
   final double size;
@@ -832,7 +832,6 @@ class _ScrewPainter extends CustomPainter {
   static const _gap = 0.1;
   static const _flight = 0.24;
   static const lockAt = 0.6;
-  static const _lockFor = 0.12;
 
   static double launch(int i) => 0.02 + i * _gap;
   static double landing(int i) => launch(i) + _flight;
@@ -882,13 +881,6 @@ class _ScrewPainter extends CustomPainter {
       }
     }
 
-    // The padlock: opens above the letter, then snaps shut.
-    if (t >= lockAt - 0.1) {
-      final pop = ((t - (lockAt - 0.1)) / 0.1).clamp(0.0, 1.0);
-      final shut = ((t - lockAt) / _lockFor).clamp(0.0, 1.0);
-      final centre = Offset(size.width / 2, size.height * 0.8);
-      _padlock(canvas, centre, Curves.easeOutBack.transform(pop), Curves.easeIn.transform(shut));
-    }
     // A golden glint sweeps over the whole box as it locks.
     final g = ((t - lockAt) / 0.2).clamp(0.0, 1.0);
     if (t >= lockAt && g < 1) {
@@ -951,35 +943,6 @@ class _ScrewPainter extends CustomPainter {
       canvas.drawLine(c - d, c + d, slot);
     }
     canvas.drawCircle(c - Offset(r * 0.38, r * 0.38), r * 0.16, Paint()..color = const Color(0xCCFFFFFF));
-  }
-
-  /// [open] 0 = shut, 1 = the shackle raised; [pop] grows it into view.
-  void _padlock(Canvas canvas, Offset c, double pop, double shut) {
-    final u = s * 0.34 * pop;
-    if (u <= 0) return;
-    final lift = (1 - shut) * u * 0.45;
-    final body = RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: u, height: u * 0.78), Radius.circular(u * 0.14));
-    final shackle = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = u * 0.15
-      ..strokeCap = StrokeCap.round
-      ..color = const Color(0xFFD9DEE5);
-    final top = c.dy - u * 0.39;
-    final arc = Rect.fromLTWH(c.dx - u * 0.28, top - u * 0.5 - lift, u * 0.56, u * 0.7);
-    canvas.drawArc(arc, pi, pi, false, shackle);
-    canvas.drawLine(Offset(c.dx - u * 0.28, top - u * 0.15 - lift), Offset(c.dx - u * 0.28, top), shackle);
-    canvas.drawLine(Offset(c.dx + u * 0.28, top - u * 0.15 - lift), Offset(c.dx + u * 0.28, top), shackle);
-    canvas.drawRRect(body.shift(const Offset(0, 2)), Paint()..color = const Color(0x55000000));
-    canvas.drawRRect(body, Paint()..color = const Color(0xFFFFC83D));
-    canvas.drawRRect(
-      body,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = max(1.5, u * 0.07)
-        ..color = const Color(0xFFB57A06),
-    );
-    canvas.drawCircle(c - Offset(0, u * 0.04), u * 0.09, Paint()..color = const Color(0xFF6B4300));
-    canvas.drawLine(c - Offset(0, u * 0.04), c + Offset(0, u * 0.18), Paint()..color = const Color(0xFF6B4300)..strokeWidth = u * 0.09..strokeCap = StrokeCap.round);
   }
 
   @override
