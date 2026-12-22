@@ -377,12 +377,13 @@ class Board {
     return Board(words: words, finalRow: finalRow, follows: follows, formed: formed);
   }
 
-  /// The Hint button on row [id]: the letter under the cursor goes to its
-  /// right square, and the letter that was there comes back to the cursor —
-  /// a swap, so no other letter moves. The letter sent home is fixed there.
-  /// When the cursor's letter is already right, the next letter from there
-  /// that is not (around to the start if need be) is the one helped. The
-  /// cursor stays where it was, or moves on if its new letter is right too.
+  /// The Hint button on row [id]: the square the cursor is on gets its right
+  /// letter, taken from wherever it sits now; the letter that was in the
+  /// cursor's square goes to the place the right one came from — a swap, so no
+  /// other letter moves. The square that was asked about is fixed. When the
+  /// cursor's letter is already right, the next square from there that is not
+  /// (around to the start if need be) is the one helped. The cursor moves on
+  /// to the next open square.
   /// Null when nothing can be placed: solved, or the answer not here.
   ({Board board, int tile, int square})? placeHint(int id) {
     final r = row(id);
@@ -391,20 +392,20 @@ class Board {
     bool wrong(String spelled, int p) => !r.fixed.contains(p) && spelled[p] != ' ' && spelled[p] != answer[p];
 
     final cursor = r.nextOpen(min(formedIn(id), r.formable)).clamp(0, r.length);
-    for (final from in [for (var i = cursor; i < r.length; i++) i, for (var i = 0; i < cursor; i++) i]) {
-      if (!wrong(letters, from)) continue;
-      // Where this letter belongs: a square of its letter that is not right
+    for (final home in [for (var i = cursor; i < r.length; i++) i, for (var i = 0; i < cursor; i++) i]) {
+      if (!wrong(letters, home)) continue;
+      // Where this square's right letter is now: a square that is not right
       // yet, the nearest such when the word has it more than once.
-      final homes = [
+      final sources = [
         for (var t = 0; t < r.length; t++)
-          if (t != from && !r.fixed.contains(t) && answer[t] == letters[from] && letters[t] != answer[t]) t,
-      ]..sort((a, b) => (a - from).abs() - (b - from).abs());
-      if (homes.isEmpty) continue;
-      final home = homes.first;
+          if (t != home && !r.fixed.contains(t) && letters[t] == answer[home] && letters[t] != answer[t]) t,
+      ]..sort((a, b) => (a - home).abs() - (b - home).abs());
+      if (sources.isEmpty) continue;
+      final from = sources.first;
 
       final order = [...r.order];
-      order[from] = r.order[home];
       order[home] = r.order[from];
+      order[from] = r.order[home];
       final placed = r.copyWith(fixed: {...r.fixed, home}).checked(order);
       final after = _replace(placed);
       // A hint is help asked for: Undo does not take it back, nor any move
@@ -419,10 +420,10 @@ class Board {
             if (s.rowId != id) s,
         ],
       );
-      // The cursor stays on its square while the letter there is still wrong.
+      // The cursor goes on to the next square that is still wrong.
       final spelled = placed.letters;
       var next = r.length;
-      for (final q in [for (var i = from; i < r.length; i++) i, for (var i = 0; i < from; i++) i]) {
+      for (final q in [for (var i = home; i < r.length; i++) i, for (var i = 0; i < home; i++) i]) {
         if (!placed.fixed.contains(q) && spelled[q] != answer[q]) {
           next = q;
           break;

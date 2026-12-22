@@ -40,24 +40,24 @@ Board _withCursor(Board b, int n) {
 
 void main() {
   group('the board', () {
-    test('1. L D L O → D O L L, cursor on D: D goes to the first square, the L there comes to the cursor', () {
+    test('1. L D L O → D O L L, cursor on D: the O comes to the cursor square, the D goes where the O was', () {
       final b = word('LDLO', 'DOLL', cursor: 1);
       expect(b.formedIn(1), 1);
       final hint = b.placeHint(1)!;
       final r = hint.board.row(1)!;
-      expect(hint.square, 0, reason: "D's right square");
-      expect(hint.tile, 1, reason: 'the D, by its own tile id');
-      expect(r.letters, 'DLLO', reason: 'a swap: the other letters stay where they were');
-      expect(r.fixed, {0});
+      expect(hint.square, 1, reason: "the square the cursor was on gets its right letter");
+      expect(hint.tile, 3, reason: 'the O, by its own tile id');
+      expect(r.letters, 'LOLD', reason: 'a swap: the other letters stay where they were');
+      expect(r.fixed, {1});
       expect(r.solved, isFalse, reason: 'one hint, one letter');
-      expect(hint.board.formedIn(1), 1, reason: 'the cursor stays: its new letter L is still wrong there');
+      expect(hint.board.formedIn(1), 3, reason: 'the cursor moves on to the next wrong square');
       expect((r.order.toList()..sort()), [0, 1, 2, 3], reason: 'every tile once');
     });
 
-    test('1b. the next hint sends the new cursor letter home in the same way', () {
+    test('1b. the next hint fills the new cursor square the same way', () {
       final b = word('LDLO', 'DOLL', cursor: 1).placeHint(1)!.board;
       final hint = b.placeHint(1)!;
-      expect(hint.square, 3, reason: 'the L under the cursor goes to the last square, the only wrong L square');
+      expect(hint.square, 3, reason: 'the cursor was on the last square, which wants an L');
       expect(hint.board.row(1)!.letters, 'DOLL');
       expect(hint.board.row(1)!.solved, isTrue);
     });
@@ -65,32 +65,32 @@ void main() {
     test('2. duplicate letters: R A J A → A J A R, no tile lost or doubled', () {
       var b = word('RAJA', 'AJAR');
       final first = b.placeHint(1)!;
-      expect(first.square, 3, reason: "R's home");
-      expect(first.tile, 0);
+      expect(first.square, 0, reason: 'the cursor square gets its A');
+      expect(first.tile, 1, reason: 'the nearer A');
       b = first.board;
-      expect(b.row(1)!.letters, 'AAJR');
-      expect(b.row(1)!.fixed, {3});
-      expect(b.formedIn(1), 1, reason: 'the A now in square 0 is right, so the cursor moves to square 1');
+      expect(b.row(1)!.letters, 'ARJA');
+      expect(b.row(1)!.fixed, {0});
+      expect(b.formedIn(1), 1);
 
-      final second = b.placeHint(1)!;
-      expect(second.square, 2, reason: 'the A goes to the A square that is wrong, not the one already right');
-      b = second.board;
+      b = b.placeHint(1)!.board;
+      expect(b.row(1)!.letters, 'AJRA');
+      b = b.placeHint(1)!.board;
       expect(b.row(1)!.letters, 'AJAR');
       expect(b.row(1)!.solved, isTrue);
       expect((b.row(1)!.order.toList()..sort()), [0, 1, 2, 3]);
     });
 
-    test('2b. an A with two wrong A squares goes to the nearer one', () {
+    test('2b. a J asked for on square 1 comes from where it is', () {
       final hint = word('RAJA', 'AJAR', cursor: 1).placeHint(1)!;
-      expect(hint.tile, 1);
-      expect([0, 2], contains(hint.square));
+      expect(hint.tile, 2);
+      expect(hint.square, 1);
       expect((hint.board.row(1)!.order.toList()..sort()), [0, 1, 2, 3]);
     });
 
-    test('3. the cursor letter already right is skipped: the next wrong letter is helped', () {
+    test('3. the cursor letter already right is skipped: the next wrong square is helped', () {
       final b = word('DLLO', 'DOLL'); // the cursor's D is right
       final hint = b.placeHint(1)!;
-      expect(hint.square, 3, reason: 'the L in square 1 goes to the last square');
+      expect(hint.square, 1, reason: 'square 1 gets the O');
       expect(hint.board.row(1)!.letters, 'DOLL');
     });
 
@@ -118,9 +118,9 @@ void main() {
     });
 
     test('other letters still move around a fixed one', () {
-      final b = word('LDLO', 'DOLL', cursor: 1).placeHint(1)!.board; // D L L O, square 0 fixed
-      final moved = b.drag(1, 3, 1);
-      expect(moved.row(1)!.letters, 'DOLL', reason: 'O slides in past the Ls; the fixed D stays');
+      final b = word('LDLO', 'DOLL', cursor: 1).placeHint(1)!.board; // L O L D, square 1 fixed
+      final moved = b.drag(1, 3, 0);
+      expect(moved.row(1)!.letters, 'DOLL', reason: 'D slides in past the Ls; the fixed O stays');
       expect(moved.row(1)!.solved, isTrue);
     });
   });
@@ -151,7 +151,7 @@ void main() {
       final g = game()..start();
       final sounds = <GameSound>[];
       g.onSound = sounds.add;
-      for (var i = 0; i < 2; i++) {
+      for (var i = 0; i < 3; i++) {
         await g.hintLetter(1);
         g.hinting = false; // the settle timer, without waiting for it
       }
@@ -159,9 +159,9 @@ void main() {
       expect(g.board.row(1)!.letters, 'AJAR');
       expect(g.board.finalRow.pool.replaceAll(' ', ''), 'JA', reason: 'the circled J and A, copied down');
       expect(g.board.solvedCount, 1);
-      expect(g.hintsUsed, 2);
-      expect(g.letterHints, {1: 2});
-      expect(sounds.where((s) => s == GameSound.hint).length, 2);
+      expect(g.hintsUsed, 3);
+      expect(g.letterHints, {1: 3});
+      expect(sounds.where((s) => s == GameSound.hint).length, 3);
       await Future<void>.delayed(GameController.hintMove + const Duration(milliseconds: 50));
       expect(sounds.last, GameSound.solved, reason: "the word's chime after the hint's");
       g.dispose();
@@ -199,12 +199,12 @@ void main() {
       await g.hintLetter(1);
       expect(g.hintsUsed, 0);
       g.start();
-      for (var i = 0; i < 2; i++) {
+      for (var i = 0; i < 3; i++) {
         await g.hintLetter(1);
         g.hinting = false;
       }
       await g.hintLetter(1); // solved now
-      expect(g.hintsUsed, 2);
+      expect(g.hintsUsed, 3);
       g.dispose();
     });
   });
