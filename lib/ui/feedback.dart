@@ -63,6 +63,9 @@ class GameFeedback extends ChangeNotifier {
     GameSound.shuffle: ('sounds/sfx_shuffle.wav', 0.8),
     GameSound.timeout: ('sounds/sfx_timeout.wav', 0.9),
     GameSound.hint: ('sounds/sfx_hint.wav', 0.8),
+    GameSound.whoosh: ('sounds/sfx_whoosh.wav', 0.8),
+    GameSound.clunk: ('sounds/sfx_clunk.wav', 1.0),
+    GameSound.locked: ('sounds/sfx_locked.wav', 1.0),
   };
 
   /// Loads every sound once, so the first play of each starts at once
@@ -90,7 +93,11 @@ class GameFeedback extends ChangeNotifier {
       // full player, which plays them to the end.
       final player = AudioPlayer()
         ..setPlayerMode(
-          sound == GameSound.key || sound == GameSound.shuffle ? PlayerMode.lowLatency : PlayerMode.mediaPlayer,
+          sound == GameSound.key ||
+                  sound == GameSound.shuffle ||
+                  sound == GameSound.whoosh ||
+                  sound == GameSound.clunk
+              ? PlayerMode.lowLatency : PlayerMode.mediaPlayer,
         );
       await player.setReleaseMode(ReleaseMode.stop);
       await player.setVolume(volume);
@@ -110,6 +117,10 @@ class GameFeedback extends ChangeNotifier {
         unawaited(winBuzz());
       case GameSound.hint:
         unawaited(hintBuzz());
+      case GameSound.clunk:
+        HapticFeedback.mediumImpact();
+      case GameSound.locked:
+        HapticFeedback.heavyImpact();
       default:
         break;
     }

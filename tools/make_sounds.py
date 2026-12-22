@@ -62,6 +62,35 @@ def tick():
     return [math.exp(-90 * (i / RATE)) * math.sin(2 * math.pi * 1800 * i / RATE) * (1 - i / n) for i in range(n)]
 
 
+def whoosh(seconds):
+    """A screw flying in: airy noise that rises in pitch and fades."""
+    random.seed(11)
+    n = int(RATE * seconds)
+    out, low, band = [], 0.0, 0.0
+    for i in range(n):
+        x = i / n
+        k = 0.05 + 0.5 * x  # the filter opens as it comes close
+        low += k * (random.uniform(-1, 1) - low)
+        band += 0.4 * (low - band)
+        out.append((low - band) * math.sin(math.pi * x) ** 1.5 * 3.0)
+    return out
+
+
+def clunk():
+    """A screw biting home: a low thud and a short metallic click."""
+    n = int(RATE * 0.28)
+    out = []
+    random.seed(5)
+    for i in range(n):
+        t = i / RATE
+        thud = math.sin(2 * math.pi * (150 - 70 * min(1, t / 0.12)) * t) * math.exp(-28 * t)
+        click = (random.uniform(-1, 1) * math.exp(-260 * t)
+                 + 0.5 * math.sin(2 * math.pi * 1850 * t) * math.exp(-60 * t)
+                 + 0.35 * math.sin(2 * math.pi * 2930 * t) * math.exp(-75 * t))
+        out.append((thud * 1.1 + click * 0.8) * (1 - i / n) ** 0.5)
+    return out
+
+
 def write(name, samples, peak=0.7):
     """Scales to [peak] of full volume, so nothing clips or shouts."""
     top = max(abs(s) for s in samples) or 1
@@ -93,3 +122,12 @@ write('sfx_hint', mix(
     (0.14, bell(note('E6'), 0.45, decay=7), 0.75),
     (0.14, bell(note('A6'), 0.40, decay=9), 0.2),
 ), peak=0.42)
+write('sfx_whoosh', whoosh(0.34), peak=0.5)
+write('sfx_clunk', clunk(), peak=0.8)
+write('sfx_locked', mix(
+    1.0,
+    (0.00, clunk(), 0.9),
+    (0.10, bell(note('G5'), 0.5, decay=7), 0.7),
+    (0.18, bell(note('D6'), 0.8, decay=5), 1.0),
+    (0.18, bell(note('G6'), 0.7, decay=6), 0.3),
+), peak=0.7)

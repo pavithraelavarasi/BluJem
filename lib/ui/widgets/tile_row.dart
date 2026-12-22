@@ -3,8 +3,11 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../game/board.dart';
+import '../../game/game_controller.dart' show GameSound;
+import '../feedback.dart';
 import '../../models/answer_shape.dart';
 import '../theme.dart';
 
@@ -650,7 +653,7 @@ class _Tile extends StatelessWidget {
   /// Put right by a hint: four screws hold it, and it will not move.
   final bool fixed;
 
-  /// The hint is landing now: screws spin in from the front.
+  /// The hint is landing now: screws fly in and a padlock snaps shut.
   final bool screwIn;
   final double size;
   final Color color;
@@ -746,9 +749,10 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// A hinted letter held down: a screw in each corner. When the hint lands,
-/// four big screws spin down from the viewer one after another, shrinking as
-/// they bite into the corners, and are tightened with a little thud.
+/// A hinted letter locked in place: four screws in its corners and a padlock.
+/// When the hint lands the screws fly in from anywhere on the screen, curving
+/// and spinning, each with a whoosh, and bite home with a clunk; then the
+/// padlock snaps shut with a golden glint.
 class _Screws extends StatefulWidget {
   const _Screws({super.key, required this.size, required this.animate});
   final double size;
@@ -760,26 +764,45 @@ class _Screws extends StatefulWidget {
 
 class _ScrewsState extends State<_Screws> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
-  int _landed = 0;
+  // Where each screw comes from: any direction, a different one each time.
+  late final List<double> _from = () {
+    final r = Random();
+    final base = r.nextDouble() * 2 * pi;
+    return [for (var i = 0; i < 4; i++) base + i * pi / 2 + (r.nextDouble() - 0.5) * 1.3];
+  }();
+  final _bend = [1.0, -1.0, 1.0, -1.0];
+  GameFeedback? _fx;
+  int _launched = 0, _landed = 0;
+  bool _locked = false;
 
   @override
   void initState() {
     super.initState();
     final still = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
     if (widget.animate && !still) {
-      _c.addListener(_thud);
+      try {
+        _fx = context.read<GameFeedback>();
+      } catch (_) {}
+      _c.addListener(_sounds);
       _c.forward();
     } else {
       _c.value = 1;
     }
   }
 
-  // A felt knock as each screw bites home.
-  void _thud() {
-    final n = _ScrewPainter.landedBy(_c.value);
-    if (n > _landed) {
-      _landed = n;
-      HapticFeedback.mediumImpact();
+  void _sounds() {
+    final fx = _fx;
+    if (fx == null) return;
+    final t = _c.value;
+    for (; _launched < 4 && t >= _ScrewPainter.launch(_launched); _launched++) {
+      fx.play(GameSound.whoosh);
+    }
+    for (; _landed < 4 && t >= _ScrewPainter.landing(_landed); _landed++) {
+      fx.play(GameSound.clunk);
+    }
+    if (!_locked && t >= _ScrewPainter.lockAt) {
+      _locked = true;
+      fx.play(GameSound.locked);
     }
   }
 
@@ -793,27 +816,30 @@ class _ScrewsState extends State<_Screws> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => IgnorePointer(
     child: AnimatedBuilder(
       animation: _c,
-      // Paints past the square: the screws start big and well outside it.
-      builder: (_, _) => CustomPaint(painter: _ScrewPainter(_c.value, widget.size)),
+      // Paints past the square: the screws start far away.
+      builder: (_, _) => CustomPaint(painter: _ScrewPainter(_c.value, widget.size, _from, _bend)),
     ),
   );
 }
 
 class _ScrewPainter extends CustomPainter {
-  _ScrewPainter(this.t, this.s);
+  _ScrewPainter(this.t, this.s, this.from, this.bend);
   final double t;
   final double s;
+  final List<double> from;
+  final List<double> bend;
 
-  static const _start = 0.03;
-  static const _gap = 0.2; // between one screw and the next
-  static const _drive = 0.3; // how long each takes to spin in
+  static const _gap = 0.1;
+  static const _flight = 0.24;
+  static const lockAt = 0.6;
+  static const _lockFor = 0.12;
 
-  static int landedBy(double t) {
-    var n = 0;
-    for (var i = 0; i < 4; i++) {
-      if (t >= _start + i * _gap + _drive) n++;
-    }
-    return n;
+  static double launch(int i) => 0.02 + i * _gap;
+  static double landing(int i) => launch(i) + _flight;
+
+  Offset _bezier(Offset a, Offset c, Offset b, double k) {
+    final u = 1 - k;
+    return a * (u * u) + c * (2 * u * k) + b * (k * k);
   }
 
   @override
@@ -825,39 +851,81 @@ class _ScrewPainter extends CustomPainter {
       Offset(size.width - inset, size.height - inset),
       Offset(inset, size.height - inset),
     ];
-    final r = s * 0.15;
-    final centre = size.center(Offset.zero);
+    final r = s * 0.13;
     for (var i = 0; i < 4; i++) {
-      final begin = _start + i * _gap;
+      final begin = launch(i);
       if (t < begin) continue;
-      final k = ((t - begin) / _drive).clamp(0.0, 1.0);
+      final k = ((t - begin) / _flight).clamp(0.0, 1.0);
       final land = spots[i];
       if (k < 1) {
-        // Comes in from outside the corner, large, turning fast and slowing as
-        // it bites: it gets smaller as it goes down into the letter.
-        final f = Curves.easeOutCubic.transform(k);
-        final away = (land - centre);
-        final from = land + away / away.distance * (s * 1.4);
-        final pos = Offset.lerp(from, land, f)!;
-        final scale = 3.6 - 2.6 * f;
-        final turns = 5.0 * (1 - f) * pi * 2;
-        // Its shadow falls closer as it comes down.
-        _screw(canvas, pos, r * scale, turns, lift: (1 - f) * s * 0.5);
+        // From far away along a curve, faster and faster, spinning, and
+        // growing smaller as it drops onto the letter from the front.
+        final dir = Offset(cos(from[i]), sin(from[i]));
+        final start = land + dir * (s * 11);
+        final mid = (start + land) / 2 + Offset(-dir.dy, dir.dx) * (s * 4.5 * bend[i]);
+        final f = Curves.easeInCubic.transform(k);
+        final pos = _bezier(start, mid, land, f);
+        final back = _bezier(start, mid, land, max(0, f - 0.12));
+        canvas.drawLine(
+          back,
+          pos,
+          Paint()
+            ..shader = LinearGradient(colors: [const Color(0x00FFFFFF), const Color(0x99FFFFFF)]).createShader(Rect.fromPoints(back, pos))
+            ..strokeWidth = r * 1.1
+            ..strokeCap = StrokeCap.round,
+        );
+        _screw(canvas, pos, r * (2.6 - 1.6 * f), (1 - f) * 8 * pi, lift: (1 - f) * s * 0.4);
       } else {
-        final since = ((t - begin - _drive) / 0.14).clamp(0.0, 1.0);
-        if (since < 1) {
-          canvas.drawCircle(
-            land,
-            r * (1.2 + since * 2.4),
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 3 * (1 - since) + 0.5
-              ..color = const Color(0xFFFFE08A).withValues(alpha: 0.9 * (1 - since)),
-          );
-        }
-        // Tightened a last quarter turn.
-        _screw(canvas, land, r * (1 + sin(since * pi) * 0.18), since * pi / 2);
+        final since = ((t - landing(i)) / 0.13).clamp(0.0, 1.0);
+        if (since < 1) _impact(canvas, land, r, since);
+        _screw(canvas, land, r * (1 + sin(since * pi) * 0.2), since * pi / 2);
       }
+    }
+
+    // The padlock: opens above the letter, then snaps shut.
+    if (t >= lockAt - 0.1) {
+      final pop = ((t - (lockAt - 0.1)) / 0.1).clamp(0.0, 1.0);
+      final shut = ((t - lockAt) / _lockFor).clamp(0.0, 1.0);
+      final centre = Offset(size.width / 2, size.height * 0.8);
+      _padlock(canvas, centre, Curves.easeOutBack.transform(pop), Curves.easeIn.transform(shut));
+    }
+    // A golden glint sweeps over the whole box as it locks.
+    final g = ((t - lockAt) / 0.2).clamp(0.0, 1.0);
+    if (t >= lockAt && g < 1) {
+      canvas.save();
+      canvas.clipRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(s * 0.22)));
+      final x = -s * 0.6 + (size.width + s * 1.2) * g;
+      final band = Path()
+        ..moveTo(x, 0)
+        ..lineTo(x + s * 0.4, 0)
+        ..lineTo(x + s * 0.4 - size.height * 0.5, size.height)
+        ..lineTo(x - size.height * 0.5, size.height)
+        ..close();
+      canvas.drawPath(band, Paint()..color = const Color(0xFFFFE08A).withValues(alpha: 0.55 * sin(g * pi)));
+      canvas.restore();
+    }
+  }
+
+  void _impact(Canvas canvas, Offset at, double r, double since) {
+    canvas.drawCircle(
+      at,
+      r * (1.2 + since * 2.6),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3 * (1 - since) + 0.5
+        ..color = const Color(0xFFFFE08A).withValues(alpha: 0.9 * (1 - since)),
+    );
+    for (var a = 0; a < 8; a++) {
+      final ang = a * pi / 4 + 0.3;
+      final u = Offset(cos(ang), sin(ang));
+      canvas.drawLine(
+        at + u * (r * 1.3),
+        at + u * (r * (1.7 + since * 2.4)),
+        Paint()
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round
+          ..color = const Color(0xFFFFF1C2).withValues(alpha: 1 - since),
+      );
     }
   }
 
@@ -873,7 +941,6 @@ class _ScrewPainter extends CustomPainter {
         ..color = const Color(0xFF59626E),
     );
     canvas.drawCircle(c, r * 0.78, Paint()..color = const Color(0xFFAEB6C0));
-    // A cross-head, turning.
     final slot = Paint()
       ..color = const Color(0xFF3F4650)
       ..strokeWidth = max(2, r * 0.26)
@@ -884,6 +951,35 @@ class _ScrewPainter extends CustomPainter {
       canvas.drawLine(c - d, c + d, slot);
     }
     canvas.drawCircle(c - Offset(r * 0.38, r * 0.38), r * 0.16, Paint()..color = const Color(0xCCFFFFFF));
+  }
+
+  /// [open] 0 = shut, 1 = the shackle raised; [pop] grows it into view.
+  void _padlock(Canvas canvas, Offset c, double pop, double shut) {
+    final u = s * 0.34 * pop;
+    if (u <= 0) return;
+    final lift = (1 - shut) * u * 0.45;
+    final body = RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: u, height: u * 0.78), Radius.circular(u * 0.14));
+    final shackle = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = u * 0.15
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0xFFD9DEE5);
+    final top = c.dy - u * 0.39;
+    final arc = Rect.fromLTWH(c.dx - u * 0.28, top - u * 0.5 - lift, u * 0.56, u * 0.7);
+    canvas.drawArc(arc, pi, pi, false, shackle);
+    canvas.drawLine(Offset(c.dx - u * 0.28, top - u * 0.15 - lift), Offset(c.dx - u * 0.28, top), shackle);
+    canvas.drawLine(Offset(c.dx + u * 0.28, top - u * 0.15 - lift), Offset(c.dx + u * 0.28, top), shackle);
+    canvas.drawRRect(body.shift(const Offset(0, 2)), Paint()..color = const Color(0x55000000));
+    canvas.drawRRect(body, Paint()..color = const Color(0xFFFFC83D));
+    canvas.drawRRect(
+      body,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = max(1.5, u * 0.07)
+        ..color = const Color(0xFFB57A06),
+    );
+    canvas.drawCircle(c - Offset(0, u * 0.04), u * 0.09, Paint()..color = const Color(0xFF6B4300));
+    canvas.drawLine(c - Offset(0, u * 0.04), c + Offset(0, u * 0.18), Paint()..color = const Color(0xFF6B4300)..strokeWidth = u * 0.09..strokeCap = StrokeCap.round);
   }
 
   @override

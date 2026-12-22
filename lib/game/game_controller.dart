@@ -12,7 +12,7 @@ import '../models/puzzle.dart';
 import '../models/records.dart';
 import 'board.dart';
 
-enum GameSound { key, solved, complete, start, shuffle, timeout, hint }
+enum GameSound { key, solved, complete, start, shuffle, timeout, hint, whoosh, clunk, locked }
 
 enum RunStatus { notStarted, inProgress, completed }
 
