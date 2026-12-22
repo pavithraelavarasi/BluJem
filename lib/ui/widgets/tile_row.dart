@@ -647,10 +647,10 @@ class _Tile extends StatelessWidget {
   /// A hint's letter on its way: a soft BluJem-blue glow, only while it moves.
   final bool glow;
 
-  /// Put right by a hint: four nails hold it, and it will not move.
+  /// Put right by a hint: four screws hold it, and it will not move.
   final bool fixed;
 
-  /// The hint is landing now: nails are hammered in from the four sides.
+  /// The hint is landing now: screws spin in from the front.
   final bool screwIn;
   final double size;
   final Color color;
@@ -746,8 +746,9 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// A hinted letter held down: a nail in each side. When the hint lands, four
-/// nails fly in, one from each direction, and are hammered home.
+/// A hinted letter held down: a screw in each corner. When the hint lands,
+/// four big screws spin down from the viewer one after another, shrinking as
+/// they bite into the corners, and are tightened with a little thud.
 class _Screws extends StatefulWidget {
   const _Screws({super.key, required this.size, required this.animate});
   final double size;
@@ -758,16 +759,27 @@ class _Screws extends StatefulWidget {
 }
 
 class _ScrewsState extends State<_Screws> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+  int _landed = 0;
 
   @override
   void initState() {
     super.initState();
     final still = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
     if (widget.animate && !still) {
+      _c.addListener(_thud);
       _c.forward();
     } else {
       _c.value = 1;
+    }
+  }
+
+  // A felt knock as each screw bites home.
+  void _thud() {
+    final n = _ScrewPainter.landedBy(_c.value);
+    if (n > _landed) {
+      _landed = n;
+      HapticFeedback.mediumImpact();
     }
   }
 
@@ -781,73 +793,99 @@ class _ScrewsState extends State<_Screws> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => IgnorePointer(
     child: AnimatedBuilder(
       animation: _c,
-      // Paints past the square: the nails start outside it.
-      builder: (_, _) => CustomPaint(painter: _NailPainter(_c.value, widget.size)),
+      // Paints past the square: the screws start big and well outside it.
+      builder: (_, _) => CustomPaint(painter: _ScrewPainter(_c.value, widget.size)),
     ),
   );
 }
 
-class _NailPainter extends CustomPainter {
-  _NailPainter(this.t, this.s);
+class _ScrewPainter extends CustomPainter {
+  _ScrewPainter(this.t, this.s);
   final double t;
   final double s;
 
-  static const _gap = 0.2; // between one nail and the next
-  static const _flight = 0.34; // how long a nail takes
+  static const _start = 0.03;
+  static const _gap = 0.2; // between one screw and the next
+  static const _drive = 0.3; // how long each takes to spin in
+
+  static int landedBy(double t) {
+    var n = 0;
+    for (var i = 0; i < 4; i++) {
+      if (t >= _start + i * _gap + _drive) n++;
+    }
+    return n;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    // Top, right, bottom, left: each nail comes in along its own side.
-    final sides = [const Offset(0, -1), const Offset(1, 0), const Offset(0, 1), const Offset(-1, 0)];
+    final inset = s * 0.2;
+    final spots = [
+      Offset(inset, inset),
+      Offset(size.width - inset, inset),
+      Offset(size.width - inset, size.height - inset),
+      Offset(inset, size.height - inset),
+    ];
+    final r = s * 0.15;
+    final centre = size.center(Offset.zero);
     for (var i = 0; i < 4; i++) {
-      final u = sides[i];
-      final half = (u.dx != 0 ? size.width : size.height) / 2;
-      final k = ((t - 0.04 - i * _gap) / _flight).clamp(0.0, 1.0);
-      if (t < 0.04 + i * _gap) continue;
-      // Speeds up into the wood, like a hammered nail.
-      final f = Curves.easeInQuad.transform(k);
-      final far = s * 1.0;
-      final home = -s * 0.1; // head ends just inside the edge
-      final h = far + (home - far) * f; // head's distance outside the edge
-      final head = c + u * (half + h);
-      final shaftLen = h.clamp(0.0, s * 0.3);
-      final landed = k >= 1;
-      // A little kick of the head as it lands.
-      final since = ((t - 0.04 - i * _gap - _flight) / 0.12).clamp(0.0, 1.0);
-      final kick = landed ? 1 + sin(since * pi) * 0.35 : 1.0;
-      _nail(canvas, head, u, shaftLen, s * 0.065 * kick, landed ? 1 - since : 0);
+      final begin = _start + i * _gap;
+      if (t < begin) continue;
+      final k = ((t - begin) / _drive).clamp(0.0, 1.0);
+      final land = spots[i];
+      if (k < 1) {
+        // Comes in from outside the corner, large, turning fast and slowing as
+        // it bites: it gets smaller as it goes down into the letter.
+        final f = Curves.easeOutCubic.transform(k);
+        final away = (land - centre);
+        final from = land + away / away.distance * (s * 1.4);
+        final pos = Offset.lerp(from, land, f)!;
+        final scale = 3.6 - 2.6 * f;
+        final turns = 5.0 * (1 - f) * pi * 2;
+        // Its shadow falls closer as it comes down.
+        _screw(canvas, pos, r * scale, turns, lift: (1 - f) * s * 0.5);
+      } else {
+        final since = ((t - begin - _drive) / 0.14).clamp(0.0, 1.0);
+        if (since < 1) {
+          canvas.drawCircle(
+            land,
+            r * (1.2 + since * 2.4),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 3 * (1 - since) + 0.5
+              ..color = const Color(0xFFFFE08A).withValues(alpha: 0.9 * (1 - since)),
+          );
+        }
+        // Tightened a last quarter turn.
+        _screw(canvas, land, r * (1 + sin(since * pi) * 0.18), since * pi / 2);
+      }
     }
   }
 
-  void _nail(Canvas canvas, Offset head, Offset u, double shaftLen, double r, double flash) {
-    if (shaftLen > 0) {
-      final tip = head - u * shaftLen;
-      canvas.drawLine(
-        head,
-        tip,
-        Paint()
-          ..color = const Color(0xFF8B939E)
-          ..strokeWidth = max(2, s * 0.05)
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-    if (flash > 0) {
-      canvas.drawCircle(head, r * (1.6 + (1 - flash)), Paint()..color = const Color(0xFFFFE9A8).withValues(alpha: flash * 0.5));
-    }
-    canvas.drawCircle(head + const Offset(0, 1.2), r, Paint()..color = const Color(0x40000000));
-    canvas.drawCircle(head, r, Paint()..color = const Color(0xFFB9C0C9));
+  void _screw(Canvas canvas, Offset c, double r, double angle, {double lift = 0}) {
+    canvas.drawCircle(c + Offset(r * 0.12, r * 0.2 + lift), r, Paint()..color = const Color(0x44000000));
+    canvas.drawCircle(c, r, Paint()..color = const Color(0xFFC9D0D8));
     canvas.drawCircle(
-      head,
+      c,
       r,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = max(1, r * 0.25)
-        ..color = const Color(0xFF6B7480),
+        ..strokeWidth = max(1.5, r * 0.2)
+        ..color = const Color(0xFF59626E),
     );
-    canvas.drawCircle(head - const Offset(0.8, 0.8) * (r / 4), r * 0.3, Paint()..color = const Color(0xCCFFFFFF));
+    canvas.drawCircle(c, r * 0.78, Paint()..color = const Color(0xFFAEB6C0));
+    // A cross-head, turning.
+    final slot = Paint()
+      ..color = const Color(0xFF3F4650)
+      ..strokeWidth = max(2, r * 0.26)
+      ..strokeCap = StrokeCap.round;
+    for (var q = 0; q < 2; q++) {
+      final a = angle + q * pi / 2;
+      final d = Offset(cos(a), sin(a)) * (r * 0.6);
+      canvas.drawLine(c - d, c + d, slot);
+    }
+    canvas.drawCircle(c - Offset(r * 0.38, r * 0.38), r * 0.16, Paint()..color = const Color(0xCCFFFFFF));
   }
 
   @override
-  bool shouldRepaint(_NailPainter old) => old.t != t || old.s != s;
+  bool shouldRepaint(_ScrewPainter old) => old.t != t || old.s != s;
 }
