@@ -406,6 +406,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
                   lifted: dragging || hinted || widget.selected == square,
                   glow: hinted || widget.selected == square,
                   fixed: widget.row.fixed.contains(square) && !widget.row.solved,
+                  screwIn: hinted,
                   pressed: _pressed == square && _dragFrom == null,
                 ),
               ),
@@ -638,6 +639,7 @@ class _Tile extends StatelessWidget {
     required this.pressed,
     this.glow = false,
     this.fixed = false,
+    this.screwIn = false,
   });
 
   final String letter;
@@ -645,8 +647,11 @@ class _Tile extends StatelessWidget {
   /// A hint's letter on its way: a soft BluJem-blue glow, only while it moves.
   final bool glow;
 
-  /// Put right by a hint: a small mark says it will not move.
+  /// Put right by a hint: four screws hold it, and it will not move.
   final bool fixed;
+
+  /// The hint is landing now: a screwdriver turns the screws in.
+  final bool screwIn;
   final double size;
   final Color color;
   final bool circled;
@@ -699,6 +704,7 @@ class _Tile extends StatelessWidget {
         // below it is room to hold the box by.
         child: Stack(
           alignment: Alignment.topCenter,
+          clipBehavior: Clip.none,
           children: [
             // A circled letter, as printed: a dark circle inside the square.
             if (circled)
@@ -714,14 +720,8 @@ class _Tile extends StatelessWidget {
                 ),
               ),
             if (fixed)
-              Positioned(
-                top: size * 0.09,
-                right: size * 0.09,
-                child: Container(
-                  width: size * 0.11,
-                  height: size * 0.11,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: p.tileInk.withValues(alpha: 0.45)),
-                ),
+              Positioned.fill(
+                child: _Screws(key: const ValueKey('screws'), size: size, animate: screwIn),
               ),
             if (!empty)
               Padding(
@@ -744,4 +744,173 @@ class _Tile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A hinted letter held down: a screw in each corner. When the hint lands, a
+/// screwdriver comes down from above, turns each screw in, and lifts away.
+class _Screws extends StatefulWidget {
+  const _Screws({super.key, required this.size, required this.animate});
+  final double size;
+  final bool animate;
+
+  @override
+  State<_Screws> createState() => _ScrewsState();
+}
+
+class _ScrewsState extends State<_Screws> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+
+  @override
+  void initState() {
+    super.initState();
+    final still = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+    if (widget.animate && !still) {
+      _c.forward();
+    } else {
+      _c.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) => CustomPaint(
+        // Paints past the square: the screwdriver starts above it.
+        painter: _ScrewPainter(_c.value, widget.size),
+      ),
+    ),
+  );
+}
+
+class _ScrewPainter extends CustomPainter {
+  _ScrewPainter(this.t, this.s);
+  final double t;
+  final double s;
+
+  // Time (0..1) the screwdriver arrives, and the share each screw takes.
+  static const _arrive = 0.16;
+  static const _each = 0.16;
+  static const _leave = 0.82;
+
+  Offset _corner(Size size, int i) {
+    final inset = s * 0.15;
+    return switch (i) {
+      0 => Offset(inset, inset),
+      1 => Offset(size.width - inset, inset),
+      2 => Offset(size.width - inset, size.height - inset),
+      _ => Offset(inset, size.height - inset),
+    };
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = s * 0.075;
+    var turning = false;
+    for (var i = 0; i < 4; i++) {
+      final start = _arrive + i * _each;
+      final local = ((t - start) / _each).clamp(0.0, 1.0);
+      final at = _corner(size, i);
+      // Not turned in yet: nothing there to show.
+      if (t < start) continue;
+      // The driver travels for the first third, then turns.
+      final turn = ((local - 0.3) / 0.7).clamp(0.0, 1.0);
+      final grow = Curves.easeOutBack.transform((local / 0.3).clamp(0.0, 1.0));
+      final scale = t >= _leave ? 1.0 : grow;
+      _screw(canvas, at, r * scale, turn * pi * 2.5);
+    }
+    // The screwdriver.
+    final shown = t < 1 && t >= 0;
+    if (!shown) return;
+    final above = Offset(size.width / 2, -s * 1.1);
+    Offset target;
+    double fade = 1;
+    if (t < _arrive) {
+      final k = Curves.easeOut.transform(t / _arrive);
+      target = Offset.lerp(above, _corner(size, 0), k)!;
+    } else if (t < _leave) {
+      final f = (t - _arrive) / _each;
+      final i = f.floor().clamp(0, 3);
+      final local = f - i;
+      final from = i == 0 ? _corner(size, 0) : _corner(size, i - 1);
+      final to = _corner(size, i);
+      target = Offset.lerp(from, to, Curves.easeInOut.transform((local / 0.3).clamp(0.0, 1.0)))!;
+      turning = local > 0.3;
+    } else {
+      final k = Curves.easeIn.transform(((t - _leave) / (1 - _leave)).clamp(0.0, 1.0));
+      final last = _corner(size, 3);
+      target = Offset.lerp(last, Offset(size.width / 2, -s * 1.1), k)!;
+      fade = 1 - k;
+    }
+    _driver(canvas, target, fade, turning ? sin(t * 90) * 0.06 : 0);
+  }
+
+  void _screw(Canvas canvas, Offset c, double r, double angle) {
+    if (r <= 0) return;
+    canvas.drawCircle(c + Offset(0, r * 0.25), r, Paint()..color = const Color(0x33000000));
+    canvas.drawCircle(c, r, Paint()..color = const Color(0xFFB9C0C9));
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = max(1, r * 0.22)
+        ..color = const Color(0xFF6B7480),
+    );
+    final slot = Paint()
+      ..color = const Color(0xFF4A525C)
+      ..strokeWidth = max(1.2, r * 0.3)
+      ..strokeCap = StrokeCap.round;
+    final d = Offset(cos(angle), sin(angle)) * (r * 0.62);
+    canvas.drawLine(c - d, c + d, slot);
+  }
+
+  void _driver(Canvas canvas, Offset tip, double fade, double tilt) {
+    canvas.save();
+    canvas.translate(tip.dx, tip.dy);
+    canvas.rotate(tilt);
+    final shaft = Paint()..color = const Color(0xFFC3C9D1).withValues(alpha: fade);
+    final shaftEdge = Paint()
+      ..color = const Color(0xFF7C8591).withValues(alpha: fade)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final shaftRect = RRect.fromRectAndRadius(
+      Rect.fromLTRB(-s * 0.035, -s * 0.62, s * 0.035, 0),
+      Radius.circular(s * 0.02),
+    );
+    canvas.drawRRect(shaftRect, shaft);
+    canvas.drawRRect(shaftRect, shaftEdge);
+    final handle = RRect.fromRectAndRadius(
+      Rect.fromLTRB(-s * 0.11, -s * 1.12, s * 0.11, -s * 0.6),
+      Radius.circular(s * 0.07),
+    );
+    canvas.drawRRect(handle, Paint()..color = const Color(0xFFFF8A3D).withValues(alpha: fade));
+    canvas.drawRRect(
+      handle,
+      Paint()
+        ..color = const Color(0xFFB85A1B).withValues(alpha: fade)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+    for (var g = 0; g < 3; g++) {
+      final y = -s * (0.78 + g * 0.1);
+      canvas.drawLine(
+        Offset(-s * 0.08, y),
+        Offset(s * 0.08, y),
+        Paint()
+          ..color = const Color(0xFFB85A1B).withValues(alpha: fade * 0.7)
+          ..strokeWidth = 1.2,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ScrewPainter old) => old.t != t || old.s != s;
 }
