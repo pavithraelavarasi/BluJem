@@ -963,7 +963,8 @@ class _WordRowState extends State<_WordRow> with SingleTickerProviderStateMixin 
           // right edge only fills with a check once the word is right.
           child: Row(
             children: [
-              const SizedBox(width: 4),
+              // As wide as the check on the right (8 + 28), so the letters sit in the middle.
+              const SizedBox(width: 36),
               Expanded(
                 child: TileRow(
                   row: widget.row,
