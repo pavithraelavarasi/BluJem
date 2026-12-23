@@ -177,6 +177,8 @@ function uploadPage() {
 	.words input, #final { font-family: Fredoka, Inter, sans-serif; font-weight: 500; font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
 	.wordhead { display: flex; align-items: center; gap: 10px; margin: 16px 0 6px; }
 	.wordhead label { margin: 0; }
+	.werr { color: #c0283c; font-weight: 600; font-size: .85rem; min-height: 0; margin: 4px 2px 0; }
+	input.bad { border-color: #c0283c !important; }
 	.mix { font-family: Fredoka, Inter, sans-serif; letter-spacing: .18em; font-size: 1.15rem; font-weight: 600; color: var(--ink); }
 	button.shuffle { margin: 0; padding: 0; width: 32px; height: 32px; flex: none; border-radius: 9px; border: none; background: #e0123f; color: #fff; font-size: 17px; line-height: 32px; box-shadow: 0 2px 5px rgba(224,18,63,.3); }
 	.tiles { display: flex; flex-wrap: wrap; gap: 6px; min-height: 46px; align-items: center; padding: 6px 8px; background: var(--soft-bg); border: 1px dashed var(--line); border-radius: 10px; margin-bottom: 6px; }
@@ -653,14 +655,29 @@ function uploadPage() {
 			parsedWords = p.words;
 			finalOrder = null;
 			finalPattern = String(p.pattern.text || '').replace(/_/g, '□');
-			$('wordAnswers').innerHTML = p.words.map((w, i) => '<div class="wordhead"><label for="word' + i + '">Word ' + (i + 1) + ' <span class="hint mix" id="mix' + i + '">' + w.letters + '</span></label><button type="button" class="shuffle" data-shuffle="' + i + '" title="Shuffle these letters" aria-label="Shuffle the letters of word ' + (i + 1) + '" tabindex="-1">&#x21bb;</button></div><input id="word' + i + '" data-word="' + i + '" maxlength="' + w.letters.length + '" autocomplete="off" spellcheck="false" style="text-transform:uppercase">').join('');
+			$('wordAnswers').innerHTML = p.words.map((w, i) => '<div class="wordhead"><label for="word' + i + '">Word ' + (i + 1) + ' <span class="hint mix" id="mix' + i + '">' + w.letters + '</span></label><button type="button" class="shuffle" data-shuffle="' + i + '" title="Shuffle these letters" aria-label="Shuffle the letters of word ' + (i + 1) + '" tabindex="-1">&#x21bb;</button></div><input id="word' + i + '" data-word="' + i + '" maxlength="' + w.letters.length + '" autocomplete="off" spellcheck="false" style="text-transform:uppercase"><div class="werr" id="err' + i + '" role="alert"></div>').join('');
 			// Each box starts with its jumbled letters, to rearrange in place; it
 			// counts as an answer only once the admin has typed in it.
 			document.querySelectorAll('[data-word]').forEach((input, i) => {
 				const before = kept[i];
 				if (before) input.value = before;
 				else { input.value = p.words[i].letters; input.dataset.jumbled = '1'; }
-				input.oninput = () => { delete input.dataset.jumbled; finalOrder = null; showFinalLetters(); };
+				input.oninput = () => {
+					delete input.dataset.jumbled; finalOrder = null;
+					// Only the jumbled word's own letters can be typed: any other
+					// letter is taken out again, with the reason shown right here.
+					const pool = [...p.words[i].letters.toUpperCase()];
+					let kept = '', bad = '';
+					for (const ch of input.value.toUpperCase()) {
+						const at = pool.indexOf(ch);
+						if (at >= 0) { pool.splice(at, 1); kept += ch; } else if (ch !== ' ') bad += ch;
+					}
+					if (kept !== input.value.toUpperCase()) input.value = kept;
+					const err = $('err' + i);
+					err.textContent = bad ? ('Not allowed: ' + [...new Set(bad)].join(', ') + ' is not left in the jumbled letters ' + p.words[i].letters.toUpperCase() + '. The answer must use exactly those letters.') : '';
+					input.classList.toggle('bad', !!bad);
+					showFinalLetters();
+				};
 			});
 			document.querySelectorAll('[data-shuffle]').forEach((b) => { b.onclick = () => {
 				const i = b.dataset.shuffle, el = $('mix' + i), input = $('word' + i);
