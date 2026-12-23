@@ -483,6 +483,9 @@ class GameController extends ChangeNotifier {
   /// Two letters of a row trade places (the final answer's way of moving).
   void swapLetters(int rowId, int a, int b) => _play(board.swap(rowId, a, b), sound: true);
 
+  /// A long press: lock the letter in [square] where it is, or unlock it.
+  void lockLetter(int rowId, int square) => _play(board.toggleLock(rowId, square));
+
   void undo() => _play(board.undoLast());
 
   void resetRow(int rowId) => _play(board.reset(rowId));

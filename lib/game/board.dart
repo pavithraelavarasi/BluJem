@@ -33,6 +33,7 @@ class RowState {
     this.answerHash = '',
     this.puzzleId = '',
     this.fixed = const {},
+    this.held = const {},
   });
 
   final int id;
@@ -40,6 +41,10 @@ class RowState {
   /// Squares a hint put right: their letters stay put through taps, drags,
   /// Mix, Reset and a shake, and Undo never takes them back.
   final Set<int> fixed;
+
+  /// Squares the player locked by long-pressing a letter they are sure of:
+  /// kept in [fixed] too, but a long press unlocks them again.
+  final Set<int> held;
 
   /// Letters only, upper case. Empty while the server keeps the answers:
   /// the row is then checked against [answerHash].
@@ -78,6 +83,7 @@ class RowState {
     String? answer,
     String? answerHash,
     Set<int>? fixed,
+    Set<int>? held,
   }) => RowState(
     id: id,
     answer: answer ?? this.answer,
@@ -89,6 +95,7 @@ class RowState {
     answerHash: answerHash ?? this.answerHash,
     puzzleId: puzzleId,
     fixed: fixed ?? this.fixed,
+    held: held ?? this.held,
   );
 
   /// Whether [text] is the answer, by the answer itself or by its hash.
@@ -432,6 +439,39 @@ class Board {
       return (board: board._withFormed(id, next), tile: r.order[from], square: home);
     }
     return null;
+  }
+
+  /// A long press on square [square] of row [id]: the letter there is locked
+  /// where it stands (the player is sure of it), or unlocked again if the
+  /// player had locked it. A letter a hint fixed stays fixed.
+  Board toggleLock(int id, int square) {
+    final r = row(id);
+    if (r == null || r.solved || square < 0 || square >= r.length || r.letters[square] == ' ') return this;
+    final mine = r.held.contains(square);
+    if (r.fixed.contains(square) && !mine) return this;
+    final fixed = {...r.fixed}, held = {...r.held};
+    if (mine) {
+      fixed.remove(square);
+      held.remove(square);
+    } else {
+      fixed.add(square);
+      held.add(square);
+    }
+    final after = _replace(r.copyWith(fixed: fixed, held: held));
+    // A lock, like a hint, is not taken back by Undo, nor are earlier moves on this row.
+    final board = Board(
+      words: after.words,
+      finalRow: after.finalRow,
+      follows: follows,
+      formed: after.formed,
+      undo: mine
+          ? after.undo
+          : [
+              for (final u in after.undo)
+                if (u.rowId != id) u,
+            ],
+    );
+    return board._withFormed(id, board.formedIn(id));
   }
 
   /// Shows a word's answer: solved, marked revealed, and locked.

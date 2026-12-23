@@ -719,6 +719,23 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// A letter the player locked was touched: it stays until a long press unlocks it.
+  void _heldLetter() {
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('This letter is locked. Long-press it to unlock.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// A long press on a letter: lock it where it is, or unlock it.
+  void _lockLetter(int rowId, int square) {
+    _focusRow(rowId);
+    game.lockLetter(rowId, square);
+  }
+
   void _act(int rowId, VoidCallback action) {
     _focusRow(rowId);
     action();
@@ -838,6 +855,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
           },
           onMiss: () => _focusRow(finalRowId),
           onFixed: _fixedLetter,
+          onHeld: _heldLetter,
+          onLongPress: (i) => _lockLetter(finalRowId, i),
         ),
       ),
     );
@@ -866,6 +885,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
           onDrag: (a, b) => _act(w.id, () => game.dragLetter(w.id, a, b)),
           onFocus: () => _focusRow(w.id),
           onFixed: _fixedLetter,
+          onHeld: _heldLetter,
+          onLongPress: (i) => _lockLetter(w.id, i),
           onMeaning: () => _showMeaning(w.letters),
         ),
       ),
@@ -902,10 +923,14 @@ class _WordRow extends StatefulWidget {
     this.hintTile,
     this.hintTick = 0,
     this.onFixed,
+    this.onHeld,
+    this.onLongPress,
     this.onMeaning,
   });
 
   final VoidCallback? onFixed;
+  final VoidCallback? onHeld;
+  final void Function(int i)? onLongPress;
 
   /// The check of a solved word was tapped: show what the word means.
   final VoidCallback? onMeaning;
@@ -978,6 +1003,8 @@ class _WordRowState extends State<_WordRow> with SingleTickerProviderStateMixin 
                   hintTile: widget.hintTile,
                   hintTick: widget.hintTick,
                   onFixed: widget.onFixed,
+                  onHeld: widget.onHeld,
+                  onLongPress: widget.onLongPress,
                   formed: widget.formed,
                   enabled: widget.enabled,
                   showCursor: active,

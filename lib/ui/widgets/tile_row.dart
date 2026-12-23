@@ -173,6 +173,8 @@ class TileRow extends StatefulWidget {
     this.hintTile,
     this.hintTick = 0,
     this.onFixed,
+    this.onHeld,
+    this.onLongPress,
     this.waveOnShow = false,
     this.swapMode = false,
     this.selected,
@@ -237,6 +239,12 @@ class TileRow extends StatefulWidget {
   /// A letter a hint fixed was tapped or dragged: it stays, and the player is told why.
   final VoidCallback? onFixed;
 
+  /// A letter the player locked was tapped or dragged: it stays; a long press unlocks it.
+  final VoidCallback? onHeld;
+
+  /// A long press on square [i]: lock the letter there, or unlock it.
+  final void Function(int i)? onLongPress;
+
   /// How long a hinted letter glides; the game holds the Hint button as long.
   static const hintMove = Duration(milliseconds: 380);
 
@@ -264,6 +272,10 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
   /// A hinted letter on its way: lifted and glowing until it lands.
   late final AnimationController _hintGlow = AnimationController(vsync: this, duration: TileRow.hintMove);
   int? _hintPool;
+
+  /// Letters (by pool index) the player has just locked or unlocked: their
+  /// bolt screws in or out.
+  final Set<int> _locking = {}, _unlocking = {};
 
   /// The wave when the word comes right: each square in turn springs up,
   /// twists a little and settles, in the row's new colour.
@@ -306,6 +318,24 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
       }
     }
     if (widget.row.solved && !old.row.solved) _startWave();
+    final was = {for (final q in old.row.held) old.row.order[q]};
+    final now = {for (final q in widget.row.held) widget.row.order[q]};
+    final added = now.difference(was), removed = was.difference(now);
+    if (added.isNotEmpty || removed.isNotEmpty) {
+      _locking
+        ..removeAll(removed)
+        ..addAll(added);
+      _unlocking
+        ..removeAll(added)
+        ..addAll(removed);
+      Future.delayed(const Duration(milliseconds: 1300), () {
+        if (!mounted) return;
+        setState(() {
+          _locking.clear();
+          _unlocking.clear();
+        });
+      });
+    }
     if (widget.hintTick != old.hintTick && widget.hintTile != null) {
       _hintPool = widget.hintTile;
       _hintGlow.forward(from: 0).whenComplete(() {
@@ -408,7 +438,10 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
                   solved: widget.row.solved,
                   lifted: dragging || hinted || widget.selected == square,
                   glow: hinted || widget.selected == square,
-                  fixed: widget.row.fixed.contains(square) && !widget.row.solved,
+                  fixed: widget.row.fixed.contains(square) && !widget.row.held.contains(square) && !widget.row.solved,
+                  held: widget.row.held.contains(square) && !widget.row.solved,
+                  boltIn: _locking.contains(poolIndex),
+                  boltOut: _unlocking.contains(poolIndex) && !widget.row.solved,
                   screwIn: hinted,
                   pressed: _pressed == square && _dragFrom == null,
                 ),
@@ -425,7 +458,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
           if (letters[i] == ' ') return;
           // A letter a hint put right stays where it is.
           if (widget.row.fixed.contains(i)) {
-            widget.onFixed?.call();
+            (widget.row.held.contains(i) ? widget.onHeld ?? widget.onFixed : widget.onFixed)?.call();
             return;
           }
           setState(() {
@@ -478,7 +511,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
             for (var i = 0; i < letters.length; i++)
               letters[i] == ' '
                   ? 'blank'
-                  : '${letters[i]}${widget.row.fixed.contains(i) ? ', fixed by a hint' : (i < widget.formed ? ', formed' : (i == widget.formed && _blinking ? ', next' : ''))}',
+                  : '${letters[i]}${widget.row.held.contains(i) ? ', locked' : widget.row.fixed.contains(i) ? ', fixed by a hint' : (i < widget.formed ? ', formed' : (i == widget.formed && _blinking ? ', next' : ''))}',
           ].join(', '),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -491,6 +524,16 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
                   }
                 : null,
             onTapCancel: () => setState(() => _pressed = null),
+            // Held down on a letter: lock it where it is (or unlock it).
+            onLongPressStart: _playable && widget.onLongPress != null
+                ? (d) {
+                    final i = layout.nearest(d.localPosition);
+                    if (letters[i] == ' ' || !layout.hitsTile(d.localPosition, slack: layout.size * 0.15)) return;
+                    setState(() => _pressed = null);
+                    HapticFeedback.mediumImpact();
+                    widget.onLongPress!(i);
+                  }
+                : null,
             onTapUp: _playable
                 ? (d) {
                     setState(() => _pressed = null);
@@ -501,7 +544,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
                     }
                     if (widget.row.fixed.contains(i)) {
                       widget.onMiss?.call();
-                      widget.onFixed?.call();
+                      (widget.row.held.contains(i) ? widget.onHeld ?? widget.onFixed : widget.onFixed)?.call();
                       return;
                     }
                     HapticFeedback.lightImpact();
@@ -643,6 +686,9 @@ class _Tile extends StatelessWidget {
     this.glow = false,
     this.fixed = false,
     this.screwIn = false,
+    this.held = false,
+    this.boltIn = false,
+    this.boltOut = false,
   });
 
   final String letter;
@@ -655,6 +701,12 @@ class _Tile extends StatelessWidget {
 
   /// The hint is landing now: screws fly in and lock it.
   final bool screwIn;
+
+  /// Locked by the player's long press: a brass bolt holds it, in a gold edge.
+  final bool held;
+
+  /// The bolt is being screwed in now, or out (unlocked).
+  final bool boltIn, boltOut;
   final double size;
   final Color color;
   final bool circled;
@@ -679,6 +731,8 @@ class _Tile extends StatelessWidget {
         ? p.sunken
         : next
         ? p.cursor
+        : held
+        ? const Color(0xFFD9A21B)
         : Color.lerp(solved ? color : p.tileEdge, p.tileInk, solved ? 0.35 : 0.15)!;
     final radius = BorderRadius.circular(size * 0.22);
     // Pressed sinks into its edge; lifted rises off the board.
@@ -725,6 +779,10 @@ class _Tile extends StatelessWidget {
             if (fixed)
               Positioned.fill(
                 child: _Screws(key: const ValueKey('screws'), size: size, animate: screwIn),
+              ),
+            if (held || boltOut)
+              Positioned.fill(
+                child: _Bolt(key: const ValueKey('bolt'), size: size, animate: boltIn, out: boltOut && !held),
               ),
             if (!empty)
               Padding(
@@ -947,4 +1005,159 @@ class _ScrewPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ScrewPainter old) => old.t != t || old.s != s;
+}
+
+/// A letter locked by the player's long press: one brass bolt in the room
+/// under the letter. Locking drops it in from above, spinning, and screws it
+/// down with a clunk and a golden pulse around the box; unlocking unscrews it
+/// and lifts it away.
+class _Bolt extends StatefulWidget {
+  const _Bolt({super.key, required this.size, required this.animate, required this.out});
+  final double size;
+  final bool animate;
+  final bool out;
+
+  @override
+  State<_Bolt> createState() => _BoltState();
+}
+
+class _BoltState extends State<_Bolt> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: widget.out ? 650 : 950),
+  );
+  GameFeedback? _fx;
+  bool _hit = false, _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final still = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+    if ((widget.animate || widget.out) && !still) {
+      try {
+        _fx = context.read<GameFeedback>();
+      } catch (_) {}
+      _fx?.play(widget.out ? GameSound.whoosh : GameSound.whoosh);
+      _c.addListener(_sounds);
+      _c.forward();
+    } else {
+      _c.value = 1;
+    }
+  }
+
+  void _sounds() {
+    final t = _c.value;
+    if (!widget.out && !_hit && t >= _BoltPainter.hitAt) {
+      _hit = true;
+      _fx?.play(GameSound.clunk);
+    }
+    if (!widget.out && !_done && t >= _BoltPainter.tightAt) {
+      _done = true;
+      _fx?.play(GameSound.locked);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) => CustomPaint(painter: _BoltPainter(_c.value, widget.size, widget.out)),
+    ),
+  );
+}
+
+class _BoltPainter extends CustomPainter {
+  _BoltPainter(this.t, this.s, this.out);
+  final double t;
+  final double s;
+  final bool out;
+
+  /// When the bolt first touches down, and when it is screwed fully tight.
+  static const hitAt = 0.42, tightAt = 0.8;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // The room under the letter, where the bolt sits.
+    final room = max(0.0, size.height - s);
+    final r = min(s * 0.19, max(5.0, room * 0.46));
+    final home = Offset(size.width / 2, s + room / 2);
+    if (out) {
+      // Unscrew, lift and fade.
+      final k = Curves.easeIn.transform(t);
+      final at = home - Offset(0, k * s * 0.9);
+      _bolt(canvas, at, r * (1 + 0.8 * k), k * 6 * pi, opacity: 1 - k, lift: k * s * 0.2);
+      return;
+    }
+    if (t < hitAt) {
+      // Down from above, spinning and shrinking onto the box.
+      final f = Curves.easeIn.transform(t / hitAt);
+      final at = home - Offset(0, (1 - f) * s * 1.7);
+      _bolt(canvas, at, r * (2.4 - 1.4 * f), f * 4 * pi, lift: (1 - f) * s * 0.5);
+      return;
+    }
+    // Landed: a ring, then turned tight.
+    final since = ((t - hitAt) / 0.14).clamp(0.0, 1.0);
+    if (since < 1) {
+      canvas.drawCircle(
+        home,
+        r * (1.2 + since * 2.4),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3 * (1 - since) + 0.5
+          ..color = const Color(0xFFFFE08A).withValues(alpha: 0.9 * (1 - since)),
+      );
+    }
+    final turn = ((t - hitAt) / (tightAt - hitAt)).clamp(0.0, 1.0);
+    _bolt(canvas, home, r, Curves.easeOut.transform(turn) * 2.5 * pi + 0.3);
+    // A golden pulse runs around the box as it locks.
+    final g = ((t - tightAt) / 0.2).clamp(0.0, 1.0);
+    if (t >= tightAt && g < 1) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(s * 0.22)).inflate(g * s * 0.12),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3 * (1 - g) + 1
+          ..color = const Color(0xFFFFD45A).withValues(alpha: 0.85 * (1 - g)),
+      );
+    }
+  }
+
+  /// A brass hex-head bolt with a cross slot.
+  void _bolt(Canvas canvas, Offset c, double r, double angle, {double opacity = 1, double lift = 0}) {
+    Path hex(double rad) => Path()
+      ..addPolygon([for (var i = 0; i < 6; i++) c + Offset(cos(angle + i * pi / 3), sin(angle + i * pi / 3)) * rad], true);
+    canvas.drawPath(
+      hex(r).shift(Offset(r * 0.12, r * 0.25 + lift)),
+      Paint()..color = Colors.black.withValues(alpha: 0.28 * opacity),
+    );
+    canvas.drawPath(hex(r), Paint()..color = const Color(0xFFE3B341).withValues(alpha: opacity));
+    canvas.drawPath(
+      hex(r),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = max(1.5, r * 0.18)
+        ..strokeJoin = StrokeJoin.round
+        ..color = const Color(0xFF8A6414).withValues(alpha: opacity),
+    );
+    canvas.drawCircle(c, r * 0.62, Paint()..color = const Color(0xFFF1CB6A).withValues(alpha: opacity));
+    final slot = Paint()
+      ..color = const Color(0xFF6B4B0C).withValues(alpha: opacity)
+      ..strokeWidth = max(1.6, r * 0.2)
+      ..strokeCap = StrokeCap.round;
+    for (var q = 0; q < 2; q++) {
+      final a = angle + q * pi / 2;
+      final d = Offset(cos(a), sin(a)) * (r * 0.42);
+      canvas.drawLine(c - d, c + d, slot);
+    }
+    canvas.drawCircle(c - Offset(r * 0.4, r * 0.4), r * 0.14, Paint()..color = Colors.white.withValues(alpha: 0.75 * opacity));
+  }
+
+  @override
+  bool shouldRepaint(_BoltPainter old) => old.t != t || old.s != s || old.out != out;
 }

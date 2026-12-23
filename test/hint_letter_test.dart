@@ -94,6 +94,33 @@ void main() {
       expect(hint.board.row(1)!.letters, 'DOLL');
     });
 
+    test('long press locks a letter where it is, and a second long press unlocks it', () {
+      var b = word('LDLO', 'DOLL', cursor: 1);
+      b = b.toggleLock(1, 2);
+      var r = b.row(1)!;
+      expect(r.fixed, {2});
+      expect(r.held, {2});
+      expect(r.letters, 'LDLO', reason: 'nothing moves');
+      // Locked: it stays through drags, taps and a shuffle.
+      expect(b.drag(1, 2, 0), same(b));
+      for (var seed = 0; seed < 20; seed++) {
+        expect(b.shuffle(1, Random(seed)).row(1)!.letters[2], 'L');
+      }
+      b = b.toggleLock(1, 2);
+      r = b.row(1)!;
+      expect(r.fixed, isEmpty);
+      expect(r.held, isEmpty);
+    });
+
+    test('a long press does not unlock a hint, and ignores a blank or a solved word', () {
+      final hinted = word('LDLO', 'DOLL', cursor: 1).placeHint(1)!.board;
+      final at = hinted.row(1)!.fixed.single;
+      expect(hinted.toggleLock(1, at), same(hinted));
+      final done = hinted.placeHint(1)!.board;
+      expect(done.row(1)!.solved, isTrue);
+      expect(done.toggleLock(1, 0), same(done));
+    });
+
     test('a solved word gets no hint, and nothing changes', () {
       final b = word('LDLO', 'DOLL').placeHint(1)!.board.placeHint(1)!.board;
       expect(b.row(1)!.solved, isTrue);
