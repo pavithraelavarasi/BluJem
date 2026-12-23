@@ -729,7 +729,9 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   /// its four words are in, show the whole cartoon with its riddle.
   Widget _picture(BuildContext context) {
     final puzzle = game.puzzle;
-    final whole = game.board.allWordsSolved || game.completed || puzzle.wordlessKey.isEmpty;
+    // The final-answer page shows the cartoon with its words, as printed.
+    final whole =
+        game.board.allWordsSolved || game.completed || puzzle.wordlessKey.isEmpty || _wordPage >= game.board.words.length;
     Widget child;
     if (whole) {
       child = CartoonView(key: const ValueKey('whole'), puzzle: puzzle);
@@ -1117,7 +1119,6 @@ class _FinalCardState extends State<_FinalCard> with SingleTickerProviderStateMi
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1126,13 +1127,7 @@ class _FinalCardState extends State<_FinalCard> with SingleTickerProviderStateMi
         AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           width: double.infinity,
-          decoration: BoxDecoration(
-            color: Color.alphaBlend(
-              (widget.solved ? p.success : p.accent).withValues(alpha: widget.active || widget.ready ? 0.22 : 0.08),
-              p.card,
-            ),
-            border: Border.symmetric(horizontal: BorderSide(color: widget.solved ? p.success : p.accent, width: 2)),
-          ),
+          // No band, lines or shadow: just the letters.
           padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
           child: AnimatedBuilder(
             animation: _glow,
