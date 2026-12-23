@@ -944,7 +944,6 @@ class _WordRowState extends State<_WordRow> with SingleTickerProviderStateMixin 
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     final solved = widget.row.solved;
     final active = widget.active && !solved;
     final state = solved ? 'solved' : (active ? 'active' : 'unsolved, available');
@@ -954,11 +953,7 @@ class _WordRowState extends State<_WordRow> with SingleTickerProviderStateMixin 
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
-        // A plain full-width band on the card blue, no colour stripe or tint.
-        decoration: BoxDecoration(
-          color: p.card,
-          border: Border(bottom: BorderSide(color: p.paper, width: 3)),
-        ),
+        // No band, line or shadow: just the letters.
         padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
         child: AnimatedBuilder(
           animation: _pop,
