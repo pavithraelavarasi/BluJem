@@ -169,37 +169,6 @@ class StartCard extends StatelessWidget {
       children: [
         StartArt(puzzle: puzzle, replay: game.playedBefore),
         const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: _StatTile(
-                icon: Icons.local_fire_department_rounded,
-                color: const Color(0xFFFF7A2F),
-                value: streak > 0 ? '$streak' : 'Start',
-                label: streak > 0 ? 'day streak' : 'a streak today',
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _StatTile(
-                icon: Icons.timer_rounded,
-                color: const Color(0xFF1E6FE0),
-                value: bestSeconds == null ? '—' : shortClock(bestSeconds!),
-                label: 'your best',
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _StatTile(
-                icon: Icons.emoji_events_rounded,
-                color: const Color(0xFFD4A21A),
-                value: pointsOn ? 'Gold' : '—',
-                label: pointsOn ? 'up for grabs' : 'no points',
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
         SolvedBy(game: game),
         if (pointsOn && !game.earnsHalf) ...[const SizedBox(height: 14), const BonusLadder()],
         if (fromDay != null) ...[
@@ -280,55 +249,6 @@ class _SolvedByState extends State<SolvedBy> {
           child: Text(text, style: TextStyle(color: context.palette.inkSoft, fontWeight: FontWeight.w600)),
         ),
       ],
-    );
-  }
-}
-
-/// One number in the lobby's stats row: an icon in its colour, the value big,
-/// what it is small.
-class _StatTile extends StatelessWidget {
-  const _StatTile({required this.icon, required this.color, required this.value, required this.label});
-  final IconData icon;
-  final Color color;
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: p.rule),
-        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 4))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, size: 20, color: color),
-          ),
-          const SizedBox(height: 8),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: p.ink, height: 1.1),
-            ),
-          ),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12.5, color: p.inkSoft),
-          ),
-        ],
-      ),
     );
   }
 }
