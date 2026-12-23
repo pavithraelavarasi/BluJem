@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show pi, sin;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -532,8 +533,10 @@ class _Pill extends StatelessWidget {
   );
 }
 
-/// [word] in the game's gold tiles, each tipped a little and bobbing in turn,
-/// like letters waiting to be sorted.
+/// [word] in the game's gold tiles, being sorted the way the game is played:
+/// two tiles swap places (one lifts over, the other slides under), pair after
+/// pair, until the word reads right; it rests a moment, is mixed up, and goes
+/// again.
 class BouncingTiles extends StatefulWidget {
   const BouncingTiles({super.key, required this.word});
   final String word;
@@ -543,20 +546,70 @@ class BouncingTiles extends StatefulWidget {
 }
 
 class _BouncingTilesState extends State<BouncingTiles> with SingleTickerProviderStateMixin {
-  late final AnimationController _wave = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+  late final AnimationController _step = AnimationController(vsync: this);
+
+  /// Which letter sits in each slot.
+  late List<int> _order = _mixed();
+
+  /// The pair of slots swapping right now, if any.
+  (int, int)? _swap;
+  bool _running = false;
+
+  List<int> _mixed() {
+    final n = widget.word.length;
+    final o = List.generate(n, (i) => i);
+    // A fixed shuffle: every tile out of place, whatever the word.
+    for (var i = 0; i + 1 < n; i += 2) {
+      final j = (i + 3) % n;
+      final t = o[i];
+      o[i] = o[j];
+      o[j] = t;
+    }
+    return o;
+  }
 
   @override
   void initState() {
     super.initState();
     // Still for anyone who asked for less motion, and in tests.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !MediaQuery.of(context).disableAnimations) _wave.repeat();
+      if (mounted && !MediaQuery.of(context).disableAnimations) _play();
     });
+  }
+
+  Future<void> _play() async {
+    if (_running) return;
+    _running = true;
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    while (mounted) {
+      // The next tile out of place goes to its own slot, swapping with whoever is there.
+      final slot = [for (var i = 0; i < _order.length; i++) if (_order[i] != i) i];
+      if (slot.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        if (!mounted) return;
+        setState(() => _order = _mixed());
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        continue;
+      }
+      final from = _order.indexOf(slot.first);
+      final to = slot.first;
+      setState(() => _swap = (from, to));
+      await _step.animateTo(1, duration: const Duration(milliseconds: 650), curve: Curves.easeInOut).orCancel.catchError((_) {});
+      if (!mounted) return;
+      setState(() {
+        final t = _order[from];
+        _order[from] = _order[to];
+        _order[to] = t;
+        _swap = null;
+      });
+      _step.value = 0;
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
   }
 
   @override
   void dispose() {
-    _wave.dispose();
+    _step.dispose();
     super.dispose();
   }
 
@@ -565,36 +618,53 @@ class _BouncingTilesState extends State<BouncingTiles> with SingleTickerProvider
     builder: (context, box) {
       final n = widget.word.length;
       final tile = ((box.maxWidth - (n - 1) * 8) / n).clamp(0.0, 54.0);
-      return AnimatedBuilder(
-        animation: _wave,
-        builder: (context, _) => Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < n; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              Transform.translate(
-                // Each tile hops in turn: a short lift, then rest.
-                offset: Offset(0, -10 * _hop(_wave.value - i / (n * 1.6))),
-                child: Transform.rotate(
-                  angle: (i.isEven ? -1 : 1) * 0.08,
-                  child: _GoldTile(letter: widget.word[i], size: tile),
-                ),
-              ),
-            ],
-          ],
+      const gap = 8.0, room = 14.0;
+      return Center(
+        child: SizedBox(
+          width: n * tile + (n - 1) * gap,
+          height: tile + room,
+          child: AnimatedBuilder(
+            animation: _step,
+            builder: (context, _) {
+              final t = _step.value;
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // The lifted tile is drawn last, over the other.
+                  for (final slot in [
+                    for (var i = 0; i < n; i++)
+                      if (i != _swap?.$1) i,
+                    if (_swap != null) _swap!.$1,
+                  ])
+                    () {
+                      var x = slot * (tile + gap);
+                      var y = room;
+                      var lifted = false;
+                      final sw = _swap;
+                      if (sw != null && (slot == sw.$1 || slot == sw.$2)) {
+                        final other = slot == sw.$1 ? sw.$2 : sw.$1;
+                        x += (other - slot) * (tile + gap) * t;
+                        // The tile that is being placed lifts over; the other slides under.
+                        lifted = slot == sw.$1;
+                        y += (lifted ? -room : 3) * sin(t * pi);
+                      }
+                      return Positioned(
+                        left: x,
+                        top: y,
+                        child: Transform.scale(
+                          scale: lifted ? 1 + 0.08 * sin(t * pi) : 1,
+                          child: _GoldTile(letter: widget.word[_order[slot]], size: tile),
+                        ),
+                      );
+                    }(),
+                ],
+              );
+            },
+          ),
         ),
       );
     },
   );
-
-  /// 0 at rest, up to 1 at the top of a hop that takes the first fifth of
-  /// each cycle.
-  static double _hop(double t) {
-    final phase = t - t.floorToDouble();
-    if (phase > 0.2) return 0;
-    final x = phase / 0.2;
-    return 4 * x * (1 - x);
-  }
 }
 
 class _GoldTile extends StatelessWidget {
