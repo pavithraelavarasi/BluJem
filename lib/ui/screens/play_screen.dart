@@ -315,8 +315,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   /// Slides the pager to word [id] if it is not the one showing.
   void _showWord(int id) {
     final words = game.board.words;
-    // The answer is the page after the last word, there once the four are in.
-    final at = id == finalRowId && game.board.allWordsSolved ? words.length : words.indexWhere((w) => w.id == id);
+    // The answer is always the page after the last word.
+    final at = id == finalRowId ? words.length : words.indexWhere((w) => w.id == id);
     if (at < 0 || at == _wordPage || !_wordPager.hasClients) return;
     unawaited(_wordPager.animateToPage(at, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic));
   }
@@ -618,22 +618,22 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
               const SizedBox(height: 4),
               // One word at a time. The next slides in from the right once a
               // word is solved; swipe either way to visit any. The final answer
-              // comes last, as one more page, once the four words are in.
+              // is always the last page, a fifth, to swipe to and try at any time.
               AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOut,
-                height: board.allWordsSolved ? 184 : 108,
+                height: board.allWordsSolved || _wordPage >= board.words.length ? 184 : 108,
                 child: PageView.builder(
                   controller: _wordPager,
                   // A dragged letter floats above the finger, over the page edge.
                   clipBehavior: Clip.none,
                   onPageChanged: _onWordPage,
-                  itemCount: board.words.length + (board.allWordsSolved ? 1 : 0),
+                  itemCount: board.words.length + 1,
                   itemBuilder: (context, i) =>
                       i < board.words.length ? _wordPageAt(context, i, active, longest) : _finalPage(context, active),
                 ),
               ),
-              if (board.allWordsSolved && puzzle.finalClue.trim().isNotEmpty)
+              if ((board.allWordsSolved || _wordPage >= board.words.length) && puzzle.finalClue.trim().isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
                   child: Text(
@@ -772,7 +772,6 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   Widget _wordDots(BuildContext context) {
     final p = context.palette;
     final words = game.board.words;
-    final answer = game.board.allWordsSolved;
     Widget dot(int i, Color color, bool done, VoidCallback onTap) => GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -794,7 +793,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         for (var i = 0; i < words.length; i++) dot(i, p.rowColor(i), words[i].solved, () => _showWord(words[i].id)),
-        if (answer) dot(words.length, p.accent, game.board.finalRow.solved, () => _showWord(finalRowId)),
+        dot(words.length, p.accent, game.board.finalRow.solved, () => _showWord(finalRowId)),
       ],
     );
   }
