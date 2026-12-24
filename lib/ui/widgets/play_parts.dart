@@ -12,6 +12,7 @@ import '../../models/records.dart';
 import '../share_card.dart';
 import '../theme.dart';
 import 'celebration.dart';
+import 'guide.dart';
 import 'juice.dart';
 import 'share_win_button.dart';
 import 'tile_row.dart';
@@ -616,118 +617,10 @@ class _GoldTile extends StatelessWidget {
   );
 }
 
-/// How to play, with the points rule, in a sheet: opened from the help
-/// button at the top of the game screen.
-Future<void> showHowToPlay(BuildContext context, {required bool pointsOn}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
-  builder: (sheet) => SafeArea(
-    child: ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.85),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('How to play', style: Theme.of(sheet).textTheme.headlineSmall),
-            const SizedBox(height: 16),
-            const HowToPlay(),
-            if (pointsOn) ...[
-              const SizedBox(height: 16),
-              const _Rule(
-                icon: Icons.bolt_rounded,
-                text: 'Finish fast for more points: 5x inside a minute, then 4x, 3x and 2x by 1:30, 2:00 and 3:00.',
-              ),
-            ],
-            const SizedBox(height: 12),
-            const _Rule(
-              icon: Icons.lightbulb_rounded,
-              text:
-                  'Stuck? Tap Hint. The letter under the blue cursor jumps to its right place, and the letter '
-                  'that was there comes back to the cursor. The placed letter stays fixed, marked with a small dot. '
-                  'Each hint takes ${GameController.hintPoints} points off that word.',
-            ),
-            const SizedBox(height: 12),
-            const _Rule(
-              icon: Icons.shuffle_rounded,
-              text:
-                  'Shake the phone to mix the unsolved letters again. Each shake takes '
-                  '${GameController.shufflePoints} points off each time, up to ${GameController.shuffleMax} a puzzle.',
-            ),
-            const SizedBox(height: 12),
-            const _Rule(
-              icon: Icons.pause_circle_outline_rounded,
-              text:
-                  'Leave the puzzle or the app and the countdown waits, with your letters as you left them. '
-                  'Fully closing the app starts the puzzle over.',
-            ),
-          ],
-        ),
-      ),
-    ),
-  ),
-);
-
-/// The game's rules as numbered steps.
-class HowToPlay extends StatelessWidget {
-  const HowToPlay({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final steps = [
-      'The cartoon is on top and the four scrambled words come one at a time below it. '
-          'Solve one and the next slides in from the right; swipe to visit any.',
-      'Unscramble each word. Tap its letters in order: R A J A → tap A, J, A, R → A J A R. '
-          'Or drag a letter to where it goes. A word fills with colour once it is right: tap its ✓ to see what it means.',
-      'Tap a formed letter to go back to it. '
-          '${Theme.of(context).platform == TargetPlatform.macOS ? 'On a keyboard, type letters and press Backspace to undo.' : 'Shake the phone to mix the unsolved letters again.'}',
-      'The circled letters drop into the answer row at the bottom.',
-      'With all four words in, the cartoon shows its riddle. Swap the circled letters in the answer row — '
-          'tap one letter, then another, or drag one onto another — until they spell the answer.',
-      'The faster you finish, the more you score. Words first, no shuffles, no hints, '
-          'inside the time: that is a Perfect Champion.',
-    ];
-    return Column(
-      children: [
-        for (final (i, step) in steps.indexed) ...[
-          if (i > 0) const SizedBox(height: 10),
-          _Step(number: i + 1, text: step),
-        ],
-      ],
-    );
-  }
-}
-
-class _Step extends StatelessWidget {
-  const _Step({required this.number, required this.text});
-  final int number;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 28,
-          height: 28,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle),
-          child: Text(
-            '$number',
-            style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1C1B19)),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(text, style: TextStyle(color: p.ink, height: 1.35)),
-        ),
-      ],
-    );
-  }
-}
+/// How to play, in a short sheet: opened from the help button at the top of
+/// the game screen (see guide.dart).
+Future<void> showHowToPlay(BuildContext context, {required bool pointsOn}) =>
+    showGuideSheet(context, pointsOn: pointsOn);
 
 /// The one thing to do before a puzzle: Start, pinned under the lobby so it
 /// is always in view, glowing gently to be tapped.

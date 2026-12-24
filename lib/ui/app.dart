@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -19,6 +20,7 @@ import 'screens/leaderboard_screen.dart';
 import 'screens/play_screen.dart';
 import 'screens/profile_screen.dart';
 import 'theme.dart';
+import 'widgets/guide.dart';
 
 class BluJemApp extends StatelessWidget {
   const BluJemApp({super.key});
@@ -82,6 +84,10 @@ class _ShellState extends State<_Shell> {
   void initState() {
     super.initState();
     _checkForUpdate();
+    // New to the app: a short tour, once.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(showTourIfNew(context));
+    });
   }
 
   /// Offers a newer published version, once per launch.
