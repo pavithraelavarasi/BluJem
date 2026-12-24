@@ -657,10 +657,8 @@ class _StartBarState extends State<StartBar> with SingleTickerProviderStateMixin
     final p = context.palette;
     final game = widget.game;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: p.paper,
-        border: Border(top: BorderSide(color: p.rule)),
-      ),
+      // Over the sky, not a strip of its own.
+      decoration: const BoxDecoration(),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: AnimatedBuilder(

@@ -25,6 +25,10 @@ void main() {
     );
     final store = await tester.runAsync(() => LocalStore.forTest(Directory.systemTemp.createTempSync('auth')));
     final auth = AuthRepository(api, store!, const NoSocialSignIn());
+    // The drifting bubbles behind the screen never settle; the reduced-motion
+    // setting holds them still.
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: auth,

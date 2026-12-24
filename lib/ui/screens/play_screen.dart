@@ -423,10 +423,13 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
         return Scaffold(
           appBar: AppBar(
             // Only what a player glances at: the day, the clock, the menu.
-            title: Text(
-              game.awaitingToday ? dayLabel() : dayLabel(game.puzzle.publishDate),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
+            // While playing, the room goes to the clock and the buttons.
+            title: playing
+                ? null
+                : Text(
+                    game.awaitingToday ? dayLabel() : dayLabel(game.puzzle.publishDate),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
             actions: [
               if (playing && game.showsMultiplier) ...[
                 SpeedChip(seconds: game.pointsSeconds),
