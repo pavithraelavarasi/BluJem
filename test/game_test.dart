@@ -109,7 +109,7 @@ void main() {
       game.dispose();
     });
 
-    test('a peek at the cartoon before the words are done costs 30 seconds, once', () {
+    test('seeing the full cartoon before the words are done costs points, not time, once', () {
       final game = gameWith(libraryWith([samplePuzzle(id: 'today', publishDate: '2026-10-28')]));
       expect(game.peekCosts, isFalse); // not started
       game.start();
@@ -118,9 +118,9 @@ void main() {
       expect(game.peekCosts, isTrue);
       game.peekCartoon();
       expect(game.cartoonPeeked, isTrue);
-      expect(game.remainingSeconds, 230);
+      expect(game.remainingSeconds, 260, reason: 'the clock is not touched');
       game.peekCartoon();
-      expect(game.remainingSeconds, 230);
+      expect(game.remainingSeconds, 260);
       expect(game.peekCosts, isFalse);
       game.dispose();
     });

@@ -775,8 +775,12 @@ const MULTIPLIERS = [[60, 5], [90, 4], [120, 3], [180, 2]];
 const SHUFFLE_POINTS = 2;
 const SHUFFLE_MAX = 10;
 
-/** Looking at the cartoon before the words are all solved adds this to the time. */
+/** Older apps: looking at the cartoon before the words are all solved adds this to the time. */
 const PEEK_SECONDS = 30;
+
+/** Newer apps (peekCost): the same look takes this many points off instead,
+ * before the multiplier. A hint costs 5 on its word, so this is a bit more. */
+const PEEK_POINTS = 8;
 
 /** Faster than this is not a person solving a Jumble, and earns no multiplier. */
 const MIN_PLAUSIBLE_SECONDS = 15;
@@ -798,7 +802,8 @@ function scoreRun({ answers, finalAnswer, played, serverHints, seconds, late = f
 	// A peek at the cartoon before the words were done costs time, as if the
 	// clock had run 30 seconds longer.
 	const peeked = Boolean(played.cartoonPeek);
-	if (peeked && seconds != null) seconds += PEEK_SECONDS;
+	const peekByPoints = peeked && played.peekCost === true;
+	if (peeked && !peekByPoints && seconds != null) seconds += PEEK_SECONDS;
 	const words = answers.map((answer, i) => {
 		const word = (played.words || [])[i] || {};
 		const solved = lettersOf(word.letters) === lettersOf(answer) && lettersOf(answer) !== '';
@@ -824,7 +829,10 @@ function scoreRun({ answers, finalAnswer, played, serverHints, seconds, late = f
 	const shufflePenalty = played.shuffleCost === true
 		? Math.min(SHUFFLE_MAX, shuffles * SHUFFLE_POINTS, wordPoints + finalAnswerPoints)
 		: 0;
-	const basePoints = wordPoints + finalAnswerPoints - shufflePenalty;
+	const peekPenalty = peekByPoints
+		? Math.min(PEEK_POINTS, wordPoints + finalAnswerPoints - shufflePenalty)
+		: 0;
+	const basePoints = wordPoints + finalAnswerPoints - shufflePenalty - peekPenalty;
 	const multiplier = multiplierFor(seconds);
 	const fullPoints = basePoints * multiplier;
 	// Full points belong to the day a puzzle comes out; solved on a later
@@ -841,7 +849,7 @@ function scoreRun({ answers, finalAnswer, played, serverHints, seconds, late = f
 		&& !played.timedOut
 		&& !late;
 	return {
-		words, wordPoints, finalAnswerPoints, shufflePenalty, basePoints, multiplier, peeked, seconds, perfect,
+		words, wordPoints, finalAnswerPoints, shufflePenalty, peekPenalty, basePoints, multiplier, peeked, seconds, perfect,
 		// The extra the multiplier added, kept in the existing TimeBonus column.
 		timeBonus: fullPoints - basePoints,
 		latePenalty: fullPoints - totalPoints,
@@ -991,7 +999,8 @@ async function submitScore(app, caller, body, res) {
 		FinalAnswerPoints: score.finalAnswerPoints,
 		TimeBonus: score.timeBonus,
 		TotalPoints: score.totalPoints,
-		ShufflePenalty: score.shufflePenalty,
+		// The peek's points share the stored penalty column with the shuffles'.
+		ShufflePenalty: score.shufflePenalty + score.peekPenalty,
 		CompletionTime: seconds == null ? 0 : seconds,
 		CompletedAt: now,
 		Perfect: !gaveUp && score.perfect
@@ -1052,6 +1061,7 @@ async function submitScore(app, caller, body, res) {
 		wordPoints: score.wordPoints,
 		finalAnswerPoints: score.finalAnswerPoints,
 		shufflePenalty: score.shufflePenalty,
+		peekPenalty: score.peekPenalty,
 		basePoints: score.basePoints,
 		multiplier: score.multiplier,
 		timeBonus: score.timeBonus,

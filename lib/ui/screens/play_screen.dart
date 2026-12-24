@@ -430,6 +430,15 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                 const SizedBox(width: 6),
               ],
               if (playing) ClockChip(game: game),
+              if (playing && !game.completed && (game.peekCosts || game.cartoonPeeked) && game.puzzle.wordlessKey.isNotEmpty)
+                IconButton(
+                  tooltip: game.cartoonPeeked
+                      ? 'See the full cartoon again'
+                      : 'See the full cartoon (−${GameController.peekPoints} points)',
+                  onPressed: () => unawaited(_fullCartoon()),
+                  icon: const Icon(Icons.image_search_rounded),
+                  color: context.palette.accent,
+                ),
               if (playing && !game.completed)
                 IconButton(
                   tooltip: 'Hint',
@@ -659,6 +668,51 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   }
 
   /// Hint: one right letter into the active word; its page comes to the front first.
+  /// The whole cartoon, with its words, over the puzzle: the first look costs
+  /// [GameController.peekPoints] points (asked first); after that it opens free.
+  Future<void> _fullCartoon() async {
+    if (game.peekCosts) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('See the full cartoon?'),
+          content: Text(
+            'It shows the cartoon with all its words while you solve. '
+            'This takes ${GameController.peekPoints} points off your score, once; '
+            'after that you can look again for free.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Show it (−${GameController.peekPoints})')),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      game.peekCartoon();
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => Dialog(
+        insetPadding: const EdgeInsets.all(12),
+        backgroundColor: Colors.transparent,
+        child: Stack(
+          alignment: Alignment.topRight,
+          children: [
+            GestureDetector(
+              onTap: () => Navigator.pop(c),
+              child: InteractiveViewer(
+                maxScale: 4,
+                child: ClipRRect(borderRadius: BorderRadius.circular(16), child: CartoonView(puzzle: game.puzzle)),
+              ),
+            ),
+            IconButton.filled(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close_rounded)),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _hint(int rowId) async {
     if (!await _firstTime(
       'hint_cost',

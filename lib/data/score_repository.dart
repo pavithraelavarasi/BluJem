@@ -54,8 +54,10 @@ class ScoreRepository {
         ],
         'finalLetters': finalLetters,
         'finalRevealed': finalRevealed,
-        // For the 30 seconds a cartoon peek costs, and the perfect run.
+        // The full-cartoon look, and the perfect run. This app tells players it
+        // costs points, so the server charges points, not seconds.
         'cartoonPeek': cartoonPeek,
+        'peekCost': true,
         'shuffles': shuffles,
         // This app tells players a shuffle costs points, so the server charges it.
         'shuffleCost': true,

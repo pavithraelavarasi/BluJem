@@ -85,6 +85,10 @@ class GameController extends ChangeNotifier {
   bool cartoonPeeked = false;
   static const peekSeconds = 30;
 
+  /// What seeing the full cartoon takes off the score: a bit more than a
+  /// hint's 5 points, as it shows every word's picture at once.
+  static const peekPoints = 8;
+
   /// What a shuffle costs, as the server scores it: 2 points each, at most 10.
   static const shufflePoints = 2, shuffleMax = 10;
 
@@ -499,26 +503,17 @@ class GameController extends ChangeNotifier {
     }
   }
 
-  /// Whether looking at the cartoon now would cost [peekSeconds]: the run is
+  /// Whether looking at the cartoon now would cost [peekPoints]: the run is
   /// on, its words not all solved, and it has not been paid for already.
   bool get peekCosts => started && !completed && !cartoonPeeked && !board.allWordsSolved;
 
-  /// The player chose to look at the cartoon before the words were done:
-  /// both clocks jump [peekSeconds] on (the countdown has that much less,
-  /// the points time that much more), once per run.
+  /// The player chose to see the whole cartoon, words and all, before the
+  /// four words were done: [peekPoints] come off the score, once per run.
+  /// (The server takes them off, before the speed multiplier; the clocks
+  /// are not touched.)
   void peekCartoon() {
     if (!peekCosts) return;
     cartoonPeeked = true;
-    const cost = peekSeconds * 1000;
-    if (!timedOut) {
-      if (paused) {
-        remainingSeconds = max(0, remainingSeconds - peekSeconds);
-      } else if (_expiresAt != null) {
-        _expiresAt = _expiresAt! - cost;
-      }
-    }
-    if (_pointsOrigin != null) _pointsOrigin = _pointsOrigin! - cost;
-    tick();
     notifyListeners();
   }
 

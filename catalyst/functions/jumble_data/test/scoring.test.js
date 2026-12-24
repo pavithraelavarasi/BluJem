@@ -112,3 +112,22 @@ test('each shuffle takes 2 points off, before the multiplier, at most 10', () =>
 	assert.equal(untold.shufflePenalty, 0);
 	assert.equal(untold.perfect, false);
 });
+
+test('seeing the full cartoon takes 8 points off, before the multiplier, once', () => {
+	const played = (extra) => ({ words: [{ letters: 'MUSTY' }, { letters: 'NIFTY' }], finalLetters: 'MY', ...extra });
+	const none = run({ played: played({}) });
+	const peek = run({ played: played({ cartoonPeek: true, peekCost: true }) });
+	assert.equal(peek.peekPenalty, 8);
+	assert.equal(peek.basePoints, none.basePoints - 8);
+	assert.equal(peek.seconds, 200, 'no time added any more');
+	assert.equal(peek.totalPoints, (none.basePoints - 8) * peek.multiplier);
+	assert.equal(peek.perfect, false);
+	// An older app, which only says it peeked, still pays in seconds.
+	const old = run({ seconds: 50, played: played({ cartoonPeek: true }) });
+	assert.equal(old.peekPenalty, 0);
+	assert.equal(old.seconds, 80);
+	// Never below nothing.
+	const nothing = run({ played: { words: [{ letters: 'X', revealed: true }, { letters: 'Y', revealed: true }], finalLetters: 'Z', cartoonPeek: true, peekCost: true } });
+	assert.equal(nothing.peekPenalty, 0);
+	assert.equal(nothing.totalPoints, 0);
+});

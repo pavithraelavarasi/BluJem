@@ -963,7 +963,7 @@ class _CompletionBody extends StatelessWidget {
             if (game.cartoonPeeked && !game.timedOut) ...[
               const SizedBox(height: 6),
               Text(
-                'Includes ${GameController.peekSeconds} seconds for peeking at the cartoon before the words were done.',
+                'Seeing the full cartoon before the words were done took ${GameController.peekPoints} points off.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: p.inkSoft, fontSize: 13),
               ),
@@ -1088,6 +1088,7 @@ class _Breakdown extends StatelessWidget {
           line('Words', score.wordPoints),
           line('Final answer', score.finalAnswerPoints),
           if (score.shufflePenalty > 0) line('Shuffles', -score.shufflePenalty),
+          if (score.peekPenalty > 0) line('Full cartoon', -score.peekPenalty),
           line(score.multiplier > 1 ? 'Speed ×${score.multiplier}' : 'Time bonus', score.timeBonus),
           if (score.latePenalty > 0) line('Half points — solved after its day', -score.latePenalty),
           const Divider(height: 16),
