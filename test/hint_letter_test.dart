@@ -112,6 +112,22 @@ void main() {
       expect(r.held, isEmpty);
     });
 
+    test('a long press slid over letters locks them together, and again unlocks them together', () {
+      var b = word('DOLLX', 'DOLLY', cursor: 1);
+      b = b.lockRange(1, 0, 1); // the first two are right
+      var r = b.row(1)!;
+      expect(r.held, {0, 1});
+      expect(r.fixed, {0, 1});
+      expect(r.letters, 'DOLLX', reason: 'nothing moves');
+      b = b.lockRange(1, 4, 2); // slid backwards over the last three
+      expect(b.row(1)!.held, {0, 1, 2, 3, 4});
+      b = b.lockRange(1, 0, 1); // all locked already: unlock that pair
+      expect(b.row(1)!.held, {2, 3, 4});
+      // A slide over a mix locks the rest.
+      b = b.lockRange(1, 1, 2);
+      expect(b.row(1)!.held, {1, 2, 3, 4});
+    });
+
     test('a long press does not unlock a hint, and ignores a blank or a solved word', () {
       final hinted = word('LDLO', 'DOLL', cursor: 1).placeHint(1)!.board;
       final at = hinted.row(1)!.fixed.single;

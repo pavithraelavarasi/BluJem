@@ -474,6 +474,29 @@ class Board {
     return board._withFormed(id, board.formedIn(id));
   }
 
+  /// A long press that slid across the letters from square [from] to [to] of
+  /// row [id]: they are locked together where they stand (say the first two,
+  /// or the last three, are right). If every one of them is already locked by
+  /// the player, the slide unlocks them together instead. Letters a hint
+  /// fixed are left as they are.
+  Board lockRange(int id, int from, int to) {
+    final r = row(id);
+    if (r == null || r.solved) return this;
+    final a = from < to ? from : to, b = from < to ? to : from;
+    final squares = [
+      for (var q = a; q <= b; q++)
+        if (q >= 0 && q < r.length && r.letters[q] != ' ' && (!r.fixed.contains(q) || r.held.contains(q))) q,
+    ];
+    if (squares.isEmpty) return this;
+    final unlock = squares.every(r.held.contains);
+    var board = this;
+    for (final q in squares) {
+      final now = board.row(id)!;
+      if (unlock == now.held.contains(q)) board = board.toggleLock(id, q);
+    }
+    return board;
+  }
+
   /// Shows a word's answer: solved, marked revealed, and locked.
   Board reveal(int id) {
     final r = row(id);

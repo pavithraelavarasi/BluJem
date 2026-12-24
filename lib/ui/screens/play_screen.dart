@@ -793,9 +793,9 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   }
 
   /// A long press on a letter: lock it where it is, or unlock it.
-  void _lockLetter(int rowId, int square) {
+  void _lockLetter(int rowId, int from, int to) {
     _focusRow(rowId);
-    game.lockLetter(rowId, square);
+    from == to ? game.lockLetter(rowId, from) : game.lockLetters(rowId, from, to);
   }
 
   void _act(int rowId, VoidCallback action) {
@@ -901,7 +901,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
           onMiss: () => _focusRow(finalRowId),
           onFixed: _fixedLetter,
           onHeld: _heldLetter,
-          onLongPress: (i) => _lockLetter(finalRowId, i),
+          onLongPress: (a, b) => _lockLetter(finalRowId, a, b),
         ),
       ),
     );
@@ -931,7 +931,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
           onFocus: () => _focusRow(w.id),
           onFixed: _fixedLetter,
           onHeld: _heldLetter,
-          onLongPress: (i) => _lockLetter(w.id, i),
+          onLongPress: (a, b) => _lockLetter(w.id, a, b),
           onMeaning: () => _showMeaning(w.letters),
         ),
       ),
@@ -975,7 +975,7 @@ class _WordRow extends StatefulWidget {
 
   final VoidCallback? onFixed;
   final VoidCallback? onHeld;
-  final void Function(int i)? onLongPress;
+  final void Function(int from, int to)? onLongPress;
 
   /// The check of a solved word was tapped: show what the word means.
   final VoidCallback? onMeaning;

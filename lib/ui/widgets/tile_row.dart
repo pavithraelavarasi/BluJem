@@ -242,8 +242,10 @@ class TileRow extends StatefulWidget {
   /// A letter the player locked was tapped or dragged: it stays; a long press unlocks it.
   final VoidCallback? onHeld;
 
-  /// A long press on square [i]: lock the letter there, or unlock it.
-  final void Function(int i)? onLongPress;
+  /// A long press on square [from], perhaps slid on to square [to]: lock the
+  /// letters from one to the other (one letter when they are the same), or
+  /// unlock them.
+  final void Function(int from, int to)? onLongPress;
 
   /// How long a hinted letter glides; the game holds the Hint button as long.
   static const hintMove = Duration(milliseconds: 380);
@@ -370,6 +372,14 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
   int? _dragTo;
   Offset? _finger;
   int? _pressed;
+
+  /// A long press in progress: where it began, and the letter the finger is on now.
+  int? _lockFrom, _lockTo;
+
+  bool _inLockRange(int square) {
+    final a = _lockFrom!, b = _lockTo!;
+    return square >= (a < b ? a : b) && square <= (a < b ? b : a);
+  }
   TileLayout? _layout;
 
   bool get _playable => widget.enabled && !widget.row.solved;
@@ -443,7 +453,8 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
                   boltIn: _locking.contains(poolIndex),
                   boltOut: _unlocking.contains(poolIndex) && !widget.row.solved,
                   screwIn: hinted,
-                  pressed: _pressed == square && _dragFrom == null,
+                  pressed:
+                      (_pressed == square || (_lockFrom != null && _inLockRange(square))) && _dragFrom == null,
                 ),
               ),
             ),
@@ -524,16 +535,37 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
                   }
                 : null,
             onTapCancel: () => setState(() => _pressed = null),
-            // Held down on a letter: lock it where it is (or unlock it).
+            // Held down on a letter: lock it where it is (or unlock it). Slide on
+            // over its neighbours before letting go to lock them all together.
             onLongPressStart: _playable && widget.onLongPress != null
                 ? (d) {
                     final i = layout.nearest(d.localPosition);
                     if (letters[i] == ' ' || !layout.hitsTile(d.localPosition, slack: layout.size * 0.15)) return;
-                    setState(() => _pressed = null);
                     HapticFeedback.mediumImpact();
-                    widget.onLongPress!(i);
+                    setState(() {
+                      _pressed = null;
+                      _lockFrom = _lockTo = i;
+                    });
                   }
                 : null,
+            onLongPressMoveUpdate: _playable && widget.onLongPress != null
+                ? (d) {
+                    if (_lockFrom == null) return;
+                    final i = layout.nearest(d.localPosition);
+                    if (i != _lockTo && letters[i] != ' ') {
+                      HapticFeedback.selectionClick();
+                      setState(() => _lockTo = i);
+                    }
+                  }
+                : null,
+            onLongPressEnd: _playable && widget.onLongPress != null
+                ? (d) {
+                    final from = _lockFrom, to = _lockTo;
+                    setState(() => _lockFrom = _lockTo = null);
+                    if (from != null && to != null) widget.onLongPress!(from, to);
+                  }
+                : null,
+            onLongPressCancel: () => setState(() => _lockFrom = _lockTo = null),
             onTapUp: _playable
                 ? (d) {
                     setState(() => _pressed = null);

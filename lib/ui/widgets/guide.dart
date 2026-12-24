@@ -316,7 +316,7 @@ class HelpRows extends StatelessWidget {
         cost: '−${GameController.peekPoints}',
       ),
       _Row(icon: Icons.vibration_rounded, text: 'Shake: mixes the letters', cost: '−${GameController.shufflePoints}'),
-      _Row(icon: Icons.touch_app_rounded, text: 'Hold a letter: locks it', cost: 'Free', good: true),
+      _Row(icon: Icons.touch_app_rounded, text: 'Hold a letter to lock it; slide to lock several', cost: 'Free', good: true),
     ],
   );
 }

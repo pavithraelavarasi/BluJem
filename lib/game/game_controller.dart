@@ -490,6 +490,9 @@ class GameController extends ChangeNotifier {
   /// A long press: lock the letter in [square] where it is, or unlock it.
   void lockLetter(int rowId, int square) => _play(board.toggleLock(rowId, square));
 
+  /// A long press slid over the letters from [from] to [to]: lock them together.
+  void lockLetters(int rowId, int from, int to) => _play(board.lockRange(rowId, from, to));
+
   void undo() => _play(board.undoLast());
 
   void resetRow(int rowId) => _play(board.reset(rowId));
