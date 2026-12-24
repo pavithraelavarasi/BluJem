@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../tokens.dart';
+import 'gem_art.dart';
 
 /// The game's candy look: a bright violet-to-blue sky with soft bubbles
 /// drifting up, behind every screen's content.
@@ -21,7 +23,7 @@ class _CandyBackdropState extends State<CandyBackdrop>
     with SingleTickerProviderStateMixin {
   late final AnimationController _drift = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 60),
+    duration: const Duration(seconds: 90),
   );
 
   @override
@@ -73,47 +75,65 @@ class _BubblesPainter extends CustomPainter {
   _BubblesPainter(this.t);
   final double t;
 
-  // x (0..1), size (px), speed (laps a minute), start phase (0..1).
-  static const _bubbles = [
-    (0.08, 46.0, 1.0, 0.10),
-    (0.22, 22.0, 2.0, 0.55),
-    (0.36, 64.0, 1.0, 0.80),
-    (0.52, 30.0, 2.0, 0.30),
-    (0.66, 52.0, 1.0, 0.65),
-    (0.78, 20.0, 3.0, 0.05),
-    (0.90, 40.0, 2.0, 0.45),
-    (0.14, 34.0, 3.0, 0.90),
-    (0.58, 72.0, 1.0, 0.20),
-    (0.94, 26.0, 3.0, 0.70),
+  // Clouds: x (0..1), y (0..1), width in px, drift laps a minute.
+  static const _clouds = [
+    (0.12, 0.10, 150.0, 1.0),
+    (0.70, 0.07, 190.0, 1.0),
+    (0.40, 0.46, 120.0, 2.0),
+    (0.86, 0.62, 160.0, 1.0),
+    (0.05, 0.80, 140.0, 2.0),
   ];
+
+  // Little gems: x, size, speed (laps a minute), phase, hue index.
+  static const _gems = [
+    (0.10, 20.0, 1.0, 0.10, 0),
+    (0.30, 14.0, 2.0, 0.60, 1),
+    (0.55, 24.0, 1.0, 0.85, 2),
+    (0.74, 16.0, 2.0, 0.35, 3),
+    (0.92, 22.0, 1.0, 0.55, 0),
+    (0.45, 12.0, 3.0, 0.15, 1),
+  ];
+  static const _hues = [Gem.gold, Gem.pink, Gem.mint, Gem.lavender];
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final (x, r, speed, phase) in _bubbles) {
+    for (final (x, y, w, laps) in _clouds) {
+      final dx = ((t * laps + x) % 1.0) * (size.width + w * 2) - w;
+      _cloud(canvas, Offset(dx, size.height * y), w);
+    }
+    for (final (x, r, speed, phase, hue) in _gems) {
       final lap = (t * speed + phase) % 1.0;
       final cy = size.height + r - lap * (size.height + 2 * r);
-      final cx = size.width * x + sin((lap + phase) * 2 * pi) * 10;
-      final c = Offset(cx, cy);
-      canvas.drawCircle(
-        c,
-        r / 2,
-        Paint()..color = Colors.white.withValues(alpha: 0.07),
-      );
-      canvas.drawCircle(
-        c,
-        r / 2,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = Colors.white.withValues(alpha: 0.16),
-      );
-      // The little shine on its upper left, like a soap bubble.
-      canvas.drawCircle(
-        c - Offset(r * 0.18, r * 0.18),
-        r * 0.07,
-        Paint()..color = Colors.white.withValues(alpha: 0.35),
-      );
+      final cx = size.width * x + sin((lap + phase) * 2 * pi) * 12;
+      canvas.save();
+      canvas.translate(cx - r / 2, cy - r / 2);
+      canvas.rotate(sin((lap + phase) * 2 * pi) * 0.25);
+      canvas.saveLayer(Rect.fromLTWH(0, 0, r, r), Paint()..color = Colors.white.withValues(alpha: 0.32));
+      GemPainter(color: _hues[hue]).paint(canvas, Size(r, r));
+      canvas.restore();
+      canvas.restore();
     }
+    // A few twinkles.
+    for (var i = 0; i < 7; i++) {
+      final f = (t * 4 + i * 0.37) % 1.0;
+      final a = sin(f * pi);
+      final c = Offset(size.width * ((i * 0.29 + 0.11) % 1.0), size.height * ((i * 0.43 + 0.17) % 0.9));
+      final r = 3 + 3 * a;
+      final paint = Paint()
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 1.6
+        ..color = Colors.white.withValues(alpha: 0.7 * a);
+      canvas.drawLine(c - Offset(r, 0), c + Offset(r, 0), paint);
+      canvas.drawLine(c - Offset(0, r), c + Offset(0, r), paint);
+    }
+  }
+
+  void _cloud(Canvas canvas, Offset left, double w) {
+    final paint = Paint()..color = Colors.white.withValues(alpha: 0.13);
+    final h = w * 0.34;
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(left.dx, left.dy, w, h), Radius.circular(h / 2)), paint);
+    canvas.drawCircle(left + Offset(w * 0.32, 0), h * 0.62, paint);
+    canvas.drawCircle(left + Offset(w * 0.6, h * 0.05), h * 0.8, paint);
   }
 
   @override

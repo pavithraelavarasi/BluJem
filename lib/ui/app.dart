@@ -22,6 +22,7 @@ import 'screens/profile_screen.dart';
 import 'theme.dart';
 import 'widgets/candy.dart';
 import 'widgets/guide.dart';
+import 'widgets/splash.dart';
 
 class BluJemApp extends StatelessWidget {
   const BluJemApp({super.key});
@@ -35,6 +36,8 @@ class BluJemApp extends StatelessWidget {
     // designed for paper, not for a phone set to dark mode.
     themeMode: ThemeMode.light,
     home: const _Gate(),
+    // The logo introduction, over an app that is already loading.
+    builder: (context, child) => SplashOverlay(child: child ?? const SizedBox.shrink()),
   );
 }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'tokens.dart';
 import 'widgets/candy.dart';
 
 /// BluJem's palette, "Jewel night": deep navy, gold and gem blue, cream
@@ -60,39 +61,35 @@ class Palette extends ThemeExtension<Palette> {
 
   Color rowColor(int index) => rows[index % rows.length];
 
+  /// BluJem — Gem World: royal and gem blue sky, golden brand accents, cream
+  /// letter tiles, and candy pastels for the four word rows.
   static const jewel = Palette(
-    paper: Color(0xFF4A2BC2),
-    card: Color(0xFF5B42E0),
-    sunken: Color(0xFF3A2399),
+    paper: Gem.royalBlue,
+    card: Color(0xFF1F45B5),
+    sunken: Gem.navy,
     ink: Color(0xFFFFFFFF),
-    inkSoft: Color(0xFFE6E0FF),
-    inkFaint: Color(0xFFB9ADF5),
-    rule: Color(0xFF8F7CFF),
-    accent: Color(0xFFFFD23F),
-    accentSoft: Color(0xFF6F58F0),
-    success: Color(0xFF4DE38C),
-    successSoft: Color(0xFF1F7A5C),
-    warning: Color(0xFFFF8A3D),
-    rows: [
-      Color(0xFFFF8FC4),
-      Color(0xFF6FE6A0),
-      Color(0xFF6CCBFF),
-      Color(0xFFFFD84D),
-      Color(0xFFC3A8FF),
-      Color(0xFFFFAF66),
-    ],
-    tile: Color(0xFFFFF6DC),
-    tileEdge: Color(0xFFC9A94A),
-    tileInk: Color(0xFF2B1B73),
+    inkSoft: Color(0xFFDCE8FF),
+    inkFaint: Color(0xFFA9C2F5),
+    rule: Color(0xFF6C9BFF),
+    accent: Gem.gold,
+    accentSoft: Color(0xFF2E63E6),
+    success: Gem.mint,
+    successSoft: Color(0xFF1C7A66),
+    warning: Gem.peach,
+    // Word 1 to 4: golden yellow, mint, candy pink, lavender; then peach and gem blue.
+    rows: [Gem.gold, Gem.mint, Gem.pink, Gem.lavender, Gem.peach, Gem.gemBlue],
+    tile: Gem.cream,
+    tileEdge: Color(0xFFD2B15A),
+    tileInk: Gem.navy,
     cursor: Color(0xFF1E8CFF),
-    skyMid: Color(0xFF3B5BE6),
-    skyLow: Color(0xFF1FA6F0),
-    candyTop: Color(0xFFFFE680),
-    candyBottom: Color(0xFFFFB400),
-    candyTopDown: Color(0xFFFFD84D),
+    skyMid: Color(0xFF1E8BE8),
+    skyLow: Gem.gemBlue,
+    candyTop: Color(0xFFFFE79A),
+    candyBottom: Color(0xFFFFB800),
+    candyTopDown: Color(0xFFFFD968),
     candyBottomDown: Color(0xFFF29A00),
-    candyRim: Color(0xFFB77400),
-    candyGlow: Color(0x55FFC400),
+    candyRim: Color(0xFFB07600),
+    candyGlow: Color(0x55FFC83D),
   );
 
   /// One look in every light: the app is always Jewel night.
@@ -273,19 +270,31 @@ ThemeData buildTheme(Brightness brightness) {
       backgroundColor: p.card,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      dragHandleColor: p.accent,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        side: BorderSide(color: p.accent, width: 3),
       ),
     ),
+    // Popups are game panels: a gold rim, big rounded corners, bold titles.
     dialogTheme: DialogThemeData(
       backgroundColor: p.card,
       surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(30),
+        side: BorderSide(color: p.accent, width: 3),
+      ),
+      titleTextStyle: TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w900, fontSize: 24, color: p.ink),
+      contentTextStyle: TextStyle(fontFamily: fontFamily, fontSize: 16, height: 1.35, color: p.inkSoft),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: p.card,
-      contentTextStyle: TextStyle(fontFamily: fontFamily, color: p.ink),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      backgroundColor: p.sunken,
+      contentTextStyle: TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600, color: p.ink),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: p.rule, width: 2),
+      ),
     ),
     dividerTheme: DividerThemeData(color: p.rule, thickness: 1, space: 1),
     segmentedButtonTheme: SegmentedButtonThemeData(
