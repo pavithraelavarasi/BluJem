@@ -14,6 +14,8 @@ void main() {
     tester.view.physicalSize = const Size(375 * 3, 667 * 3); // a small phone
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(app(const TourScreen()));
     expect(find.text('Unscramble 4 words'), findsOneWidget);
     for (final title in ['Circled letters', 'Find the final answer', 'Stuck? Get help', 'How you score']) {
@@ -28,6 +30,8 @@ void main() {
 
   testWidgets('the tour shows once on a new phone, never again', (tester) async {
     SharedPreferences.setMockInitialValues({});
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     late BuildContext ctx;
     await tester.pumpWidget(app(Builder(builder: (c) {
       ctx = c;

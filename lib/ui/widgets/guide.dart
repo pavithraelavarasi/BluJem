@@ -3,6 +3,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../game/game_controller.dart';
 import '../theme.dart';
+import '../tokens.dart';
+import 'candy.dart';
+import 'gem_art.dart';
 
 /// The short guide to the game: a first-run tour for new players, and the same
 /// few lines in the "?" sheet. Short on purpose: an icon, a few words.
@@ -34,6 +37,7 @@ class _TourScreenState extends State<TourScreen> {
   int _page = 0;
 
   static const _count = 5;
+  static const _colors = [Gem.gold, Gem.mint, Gem.pink, Gem.lavender, Gem.gemBlue];
 
   @override
   void dispose() {
@@ -43,96 +47,126 @@ class _TourScreenState extends State<TourScreen> {
 
   void _next() {
     if (_page == _count - 1) return Navigator.of(context).pop();
-    _pages.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+    _pages.nextPage(duration: Gem.slow, curve: Curves.easeOut);
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     final last = _page == _count - 1;
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(last ? '' : 'Skip', style: TextStyle(color: p.inkSoft)),
-              ),
-            ),
-            Expanded(
-              child: PageView(
-                controller: _pages,
-                onPageChanged: (i) => setState(() => _page = i),
-                children: const [
-                  _Slide(
-                    icon: Icons.sort_by_alpha_rounded,
-                    title: 'Unscramble 4 words',
-                    line: 'Tap or drag the letters into place. The cartoon is your clue.',
-                  ),
-                  _Slide(
-                    icon: Icons.circle_outlined,
-                    title: 'Circled letters',
-                    line: 'Every solved word sends its circled letters down to the answer row.',
-                  ),
-                  _Slide(
-                    icon: Icons.emoji_objects_rounded,
-                    title: 'Find the final answer',
-                    line: 'Solve all 4 words and a 5th page opens. Swap the circled letters to spell the pun.',
-                  ),
-                  _Slide(
-                    icon: Icons.help_outline_rounded,
-                    title: 'Stuck? Get help',
-                    line: 'It costs a few points.',
-                    extra: HelpRows(),
-                  ),
-                  _Slide(
-                    icon: Icons.bolt_rounded,
-                    title: 'How you score',
-                    line: '',
-                    extra: PointsSummary(),
-                  ),
-                ],
-              ),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < _count; i++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: i == _page ? 22 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: i == _page ? p.accent : p.rule,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 18, 24, 20),
-              child: SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: FilledButton(
-                  onPressed: _next,
-                  child: Text(last ? "Let's play!" : 'Next', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+      backgroundColor: Colors.transparent,
+      body: CandyBackdrop(
+        child: SafeArea(
+          child: Column(
+            children: [
+              SizedBox(
+                height: 52,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: last
+                      ? null
+                      : Padding(
+                          padding: const EdgeInsets.only(right: 12),
+                          child: TextButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            style: TextButton.styleFrom(
+                              backgroundColor: Colors.white.withValues(alpha: 0.18),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 18),
+                            ),
+                            child: const Text('Skip', style: TextStyle(fontWeight: FontWeight.w800)),
+                          ),
+                        ),
                 ),
               ),
-            ),
-          ],
+              Expanded(
+                child: PageView(
+                  controller: _pages,
+                  onPageChanged: (i) => setState(() => _page = i),
+                  children: const [
+                    _Slide(
+                      icon: Icons.sort_by_alpha_rounded,
+                      color: Gem.gold,
+                      step: 1,
+                      title: 'Unscramble 4 words',
+                      line: 'Tap or drag the letters into place. The cartoon is your clue.',
+                    ),
+                    _Slide(
+                      icon: Icons.circle_outlined,
+                      color: Gem.mint,
+                      step: 2,
+                      title: 'Circled letters',
+                      line: 'Every solved word sends its circled letters down to the answer row.',
+                    ),
+                    _Slide(
+                      icon: Icons.emoji_objects_rounded,
+                      color: Gem.pink,
+                      step: 3,
+                      title: 'Find the final answer',
+                      line: 'Solve all 4 words and a 5th page opens. Swap the circled letters to spell the pun.',
+                    ),
+                    _Slide(
+                      icon: Icons.help_outline_rounded,
+                      color: Gem.lavender,
+                      step: 4,
+                      title: 'Stuck? Get help',
+                      line: 'It costs a few points.',
+                      extra: HelpRows(),
+                    ),
+                    _Slide(
+                      icon: Icons.bolt_rounded,
+                      color: Gem.gemBlue,
+                      step: 5,
+                      title: 'How you score',
+                      line: '',
+                      extra: PointsSummary(),
+                    ),
+                  ],
+                ),
+              ),
+              ProgressGems(
+                lit: [for (var i = 0; i < _count; i++) i <= _page],
+                colors: _colors,
+                current: _page,
+                size: 28,
+                onTap: (i) => _pages.animateToPage(i, duration: Gem.slow, curve: Curves.easeOut),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 60,
+                  child: FilledButton(
+                    onPressed: _next,
+                    child: Text(
+                      last ? "Let's play!" : 'Next',
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+/// One step of the tour: a glowing gem medallion that pops in, a step badge,
+/// and the words on a game panel in the step's colour.
 class _Slide extends StatelessWidget {
-  const _Slide({required this.icon, required this.title, required this.line, this.extra});
+  const _Slide({
+    required this.icon,
+    required this.color,
+    required this.step,
+    required this.title,
+    required this.line,
+    this.extra,
+  });
   final IconData icon;
+  final Color color;
+  final int step;
   final String title;
   final String line;
   final Widget? extra;
@@ -140,25 +174,88 @@ class _Slide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 28),
-      child: Column(
-        children: [
-          const SizedBox(height: 12),
-          Container(
-            width: 104,
-            height: 104,
-            decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle),
-            child: Icon(icon, size: 56, color: const Color(0xFF1C1B19)),
+    final still = MediaQuery.of(context).disableAnimations;
+    // Centred in the space it has; scrolls only if the words need more.
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight - 16),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: still ? 1 : 0.4, end: 1),
+                  duration: still ? Duration.zero : const Duration(milliseconds: 600),
+                  curve: Curves.elasticOut,
+                  builder: (context, t, child) => Transform.scale(scale: t, child: child),
+                  child: Container(
+                    width: 116,
+                    height: 116,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        center: const Alignment(-0.35, -0.45),
+                        colors: [Color.lerp(color, Colors.white, 0.6)!, color],
+                      ),
+                      border: Border.all(color: Colors.white, width: 4),
+                      boxShadow: [
+                        const BoxShadow(color: Color(0x55000000), blurRadius: 12, offset: Offset(0, 8)),
+                        BoxShadow(color: color.withValues(alpha: 0.7), blurRadius: 28, spreadRadius: 2),
+                      ],
+                    ),
+                    child: Icon(icon, size: 62, color: Gem.navy),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  decoration: BoxDecoration(
+                    color: p.card,
+                    borderRadius: BorderRadius.circular(Gem.rLarge),
+                    border: Border.all(color: color, width: 3),
+                    boxShadow: [
+                      BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 6)),
+                    ],
+                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(Gem.rPill)),
+                        child: Text(
+                          'STEP $step',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1,
+                            color: Gem.navy,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, height: 1.1),
+                      ),
+                      if (line.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          line,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 18, height: 1.35, color: p.inkSoft),
+                        ),
+                      ],
+                      if (extra != null) ...[const SizedBox(height: 14), extra!],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 22),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
-          if (line.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(line, textAlign: TextAlign.center, style: TextStyle(fontSize: 18, height: 1.35, color: p.inkSoft)),
-          ],
-          if (extra != null) ...[const SizedBox(height: 18), extra!],
-        ],
+        ),
       ),
     );
   }
@@ -185,7 +282,12 @@ class _Row extends StatelessWidget {
             child: Icon(icon, size: 22, color: p.accent),
           ),
           const SizedBox(width: 12),
-          Expanded(child: Text(text, style: TextStyle(fontSize: 16, color: p.ink, fontWeight: FontWeight.w600))),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 16, color: p.ink, fontWeight: FontWeight.w600),
+            ),
+          ),
           Text(
             cost,
             style: TextStyle(
@@ -208,7 +310,11 @@ class HelpRows extends StatelessWidget {
   Widget build(BuildContext context) => const Column(
     children: [
       _Row(icon: Icons.lightbulb_rounded, text: 'Hint: places one letter', cost: '−${GameController.hintPoints}'),
-      _Row(icon: Icons.image_search_rounded, text: 'Full cartoon, with its words (once)', cost: '−${GameController.peekPoints}'),
+      _Row(
+        icon: Icons.image_search_rounded,
+        text: 'Full cartoon, with its words (once)',
+        cost: '−${GameController.peekPoints}',
+      ),
       _Row(icon: Icons.vibration_rounded, text: 'Shake: mixes the letters', cost: '−${GameController.shufflePoints}'),
       _Row(icon: Icons.touch_app_rounded, text: 'Hold a letter: locks it', cost: 'Free', good: true),
     ],
@@ -226,13 +332,13 @@ class PointsSummary extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 3),
         padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: top ? p.accent : p.sunken,
-          borderRadius: BorderRadius.circular(12),
-        ),
+        decoration: BoxDecoration(color: top ? p.accent : p.sunken, borderRadius: BorderRadius.circular(12)),
         child: Column(
           children: [
-            Text(x, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: top ? const Color(0xFF1C1B19) : p.ink)),
+            Text(
+              x,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: top ? const Color(0xFF1C1B19) : p.ink),
+            ),
             Text(time, style: TextStyle(fontSize: 12, color: top ? const Color(0xFF1C1B19) : p.inkSoft)),
           ],
         ),
@@ -245,17 +351,13 @@ class PointsSummary extends StatelessWidget {
         const SizedBox(height: 10),
         Align(
           alignment: Alignment.centerLeft,
-          child: Text('Then multiplied by your speed', style: TextStyle(fontSize: 15, color: p.inkSoft, fontWeight: FontWeight.w600)),
+          child: Text(
+            'Then multiplied by your speed',
+            style: TextStyle(fontSize: 15, color: p.inkSoft, fontWeight: FontWeight.w600),
+          ),
         ),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            chip('1:00', '×5', top: true),
-            chip('1:30', '×4'),
-            chip('2:00', '×3'),
-            chip('3:00', '×2'),
-          ],
-        ),
+        Row(children: [chip('1:00', '×5', top: true), chip('1:30', '×4'), chip('2:00', '×3'), chip('3:00', '×2')]),
         const SizedBox(height: 12),
         Text(
           'Hints, shakes and the full cartoon take points off first. Solved after its day: half.',
@@ -272,7 +374,10 @@ Future<void> showGuideSheet(BuildContext context, {required bool pointsOn}) {
   final p = context.palette;
   Widget head(String t) => Padding(
     padding: const EdgeInsets.only(top: 18, bottom: 6),
-    child: Text(t, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: p.ink)),
+    child: Text(
+      t,
+      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: p.ink),
+    ),
   );
   return showModalBottomSheet<void>(
     context: context,
