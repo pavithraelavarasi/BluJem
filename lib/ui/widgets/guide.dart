@@ -79,7 +79,7 @@ class _TourScreenState extends State<TourScreen> {
                   _Slide(
                     icon: Icons.emoji_objects_rounded,
                     title: 'Find the final answer',
-                    line: 'Swap the circled letters to spell the pun. Swipe to page 5 to try it any time.',
+                    line: 'Solve all 4 words and a 5th page opens. Swap the circled letters to spell the pun.',
                   ),
                   _Slide(
                     icon: Icons.help_outline_rounded,
@@ -290,7 +290,7 @@ Future<void> showGuideSheet(BuildContext context, {required bool pointsOn}) {
               head('The game'),
               const _Row(icon: Icons.sort_by_alpha_rounded, text: 'Unscramble 4 words', cost: ''),
               const _Row(icon: Icons.circle_outlined, text: 'Circled letters go to the answer', cost: ''),
-              const _Row(icon: Icons.emoji_objects_rounded, text: 'Swap them to spell the pun (page 5)', cost: ''),
+              const _Row(icon: Icons.emoji_objects_rounded, text: 'All 4 solved: swap them to spell the pun', cost: ''),
               head('Need help?'),
               const HelpRows(),
               if (pointsOn) ...[head('Points'), const PointsSummary()],

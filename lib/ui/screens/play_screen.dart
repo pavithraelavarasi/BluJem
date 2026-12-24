@@ -315,7 +315,9 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   /// Slides the pager to word [id] if it is not the one showing.
   void _showWord(int id) {
     final words = game.board.words;
-    // The answer is always the page after the last word.
+    // The answer page is the one after the last word, and exists only once
+    // all the words are solved.
+    if (id == finalRowId && !game.board.allWordsSolved) return;
     final at = id == finalRowId ? words.length : words.indexWhere((w) => w.id == id);
     if (at < 0 || at == _wordPage || !_wordPager.hasClients) return;
     unawaited(_wordPager.animateToPage(at, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic));
@@ -627,7 +629,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
               const SizedBox(height: 4),
               // One word at a time. The next slides in from the right once a
               // word is solved; swipe either way to visit any. The final answer
-              // is always the last page, a fifth, to swipe to and try at any time.
+              // is a fifth page that appears only once all four words are solved.
               AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOut,
@@ -637,7 +639,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                   // A dragged letter floats above the finger, over the page edge.
                   clipBehavior: Clip.none,
                   onPageChanged: _onWordPage,
-                  itemCount: board.words.length + 1,
+                  itemCount: board.words.length + (board.allWordsSolved ? 1 : 0),
                   itemBuilder: (context, i) =>
                       i < board.words.length ? _wordPageAt(context, i, active, longest) : _finalPage(context, active),
                 ),
@@ -866,7 +868,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         for (var i = 0; i < words.length; i++) dot(i, p.rowColor(i), words[i].solved, () => _showWord(words[i].id)),
-        dot(words.length, p.accent, game.board.finalRow.solved, () => _showWord(finalRowId)),
+        if (game.board.allWordsSolved)
+          dot(words.length, p.accent, game.board.finalRow.solved, () => _showWord(finalRowId)),
       ],
     );
   }
