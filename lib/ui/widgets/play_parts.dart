@@ -654,7 +654,6 @@ class _StartBarState extends State<StartBar> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     final game = widget.game;
     return DecoratedBox(
       // Over the sky, not a strip of its own.
