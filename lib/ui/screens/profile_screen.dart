@@ -15,6 +15,7 @@ import '../share_card.dart';
 import '../theme.dart';
 import '../../data/avatar_store.dart';
 import '../widgets/avatar.dart';
+import '../widgets/candy.dart';
 import '../widgets/common.dart';
 import 'words_screen.dart';
 
@@ -38,7 +39,8 @@ class ProfileScreen extends StatelessWidget {
     final solvedToday = library.todaysPuzzles.where((p) => records.finished(p.id)).length;
 
     return Scaffold(
-      body: SafeArea(
+      body: CandyBackdrop(
+        child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.only(bottom: 32),
           children: [
@@ -179,6 +181,7 @@ class ProfileScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

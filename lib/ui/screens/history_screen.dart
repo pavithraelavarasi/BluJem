@@ -43,6 +43,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final today = puzzleDate(DateTime.now());
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
           children: [

@@ -64,6 +64,7 @@ class LeaderboardScreenState extends State<LeaderboardScreen> {
     final p = context.palette;
     final board = _boards[_period];
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
           children: [

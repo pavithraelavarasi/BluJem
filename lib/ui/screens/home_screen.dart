@@ -111,6 +111,7 @@ class HomeScreen extends StatelessWidget {
     final featured = isToday && slots.contains(day.slotKind) ? day.slotKind : nowSlot;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: library.sync,
@@ -375,12 +376,16 @@ class _TodayCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          colors: [p.card, const Color(0xFF2A2F7A)],
+        // A candy-bright card: pink melting into violet, gold rim, a soft glow.
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFF6FB0), Color(0xFFB45CFF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        border: Border.all(color: p.accent, width: 2),
+        border: Border.all(color: p.accent, width: 3),
+        boxShadow: const [
+          BoxShadow(color: Color(0x66FF6FB0), blurRadius: 22, offset: Offset(0, 8)),
+        ],
       ),
       padding: const EdgeInsets.all(20),
       child: Column(

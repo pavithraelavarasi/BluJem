@@ -211,6 +211,7 @@ class _AdminScreenState extends State<AdminScreen> with WidgetsBindingObserver {
     final busy = _progress != null;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,

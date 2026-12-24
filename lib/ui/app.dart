@@ -20,6 +20,7 @@ import 'screens/leaderboard_screen.dart';
 import 'screens/play_screen.dart';
 import 'screens/profile_screen.dart';
 import 'theme.dart';
+import 'widgets/candy.dart';
 import 'widgets/guide.dart';
 
 class BluJemApp extends StatelessWidget {
@@ -143,7 +144,7 @@ class _ShellState extends State<_Shell> {
       if (admin) const AdminScreen(),
     ];
     final destinations = [..._destinations, if (admin) _admin];
-    final body = IndexedStack(index: _tab.clamp(0, pages.length - 1), children: pages);
+    final body = CandyBackdrop(child: IndexedStack(index: _tab.clamp(0, pages.length - 1), children: pages));
     final wide = MediaQuery.sizeOf(context).width >= 720;
     final p = context.palette;
 

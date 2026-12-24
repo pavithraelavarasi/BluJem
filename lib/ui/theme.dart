@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'widgets/candy.dart';
+
 /// BluJem's palette, "Jewel night": deep navy, gold and gem blue, cream
 /// letter tiles with navy letters, and bright gem colours for solved rows.
 class Palette extends ThemeExtension<Palette> {
@@ -21,6 +23,14 @@ class Palette extends ThemeExtension<Palette> {
     required this.tileEdge,
     required this.tileInk,
     required this.cursor,
+    required this.skyMid,
+    required this.skyLow,
+    required this.candyTop,
+    required this.candyBottom,
+    required this.candyTopDown,
+    required this.candyBottomDown,
+    required this.candyRim,
+    required this.candyGlow,
   });
 
   final Color paper, card, sunken, ink, inkSoft, inkFaint, rule;
@@ -36,20 +46,32 @@ class Palette extends ThemeExtension<Palette> {
   /// BluJem blue: the square the next tapped letter goes into.
   final Color cursor;
 
+  /// The sky behind every screen runs paper (top) -> skyMid -> skyLow.
+  final Color skyMid, skyLow;
+
+  /// A game button: its light top and saturated bottom (and when pressed),
+  /// the darker rim under it, and the glow around it.
+  final Color candyTop,
+      candyBottom,
+      candyTopDown,
+      candyBottomDown,
+      candyRim,
+      candyGlow;
+
   Color rowColor(int index) => rows[index % rows.length];
 
   static const jewel = Palette(
-    paper: Color(0xFF14204A),
-    card: Color(0xFF1F3170),
-    sunken: Color(0xFF101A3D),
+    paper: Color(0xFF4A2BC2),
+    card: Color(0xFF5B42E0),
+    sunken: Color(0xFF3A2399),
     ink: Color(0xFFFFFFFF),
-    inkSoft: Color(0xFFC3D0F2),
-    inkFaint: Color(0xFF8D9BC9),
-    rule: Color(0xFF34498C),
+    inkSoft: Color(0xFFE6E0FF),
+    inkFaint: Color(0xFFB9ADF5),
+    rule: Color(0xFF8F7CFF),
     accent: Color(0xFFFFD23F),
-    accentSoft: Color(0xFF2E3F96),
-    success: Color(0xFF5BE38B),
-    successSoft: Color(0xFF1B4A3E),
+    accentSoft: Color(0xFF6F58F0),
+    success: Color(0xFF4DE38C),
+    successSoft: Color(0xFF1F7A5C),
     warning: Color(0xFFFF8A3D),
     rows: [
       Color(0xFFFF8FC4),
@@ -61,8 +83,16 @@ class Palette extends ThemeExtension<Palette> {
     ],
     tile: Color(0xFFFFF6DC),
     tileEdge: Color(0xFFC9A94A),
-    tileInk: Color(0xFF14204A),
+    tileInk: Color(0xFF2B1B73),
     cursor: Color(0xFF1E8CFF),
+    skyMid: Color(0xFF3B5BE6),
+    skyLow: Color(0xFF1FA6F0),
+    candyTop: Color(0xFFFFE680),
+    candyBottom: Color(0xFFFFB400),
+    candyTopDown: Color(0xFFFFD84D),
+    candyBottomDown: Color(0xFFF29A00),
+    candyRim: Color(0xFFB77400),
+    candyGlow: Color(0x55FFC400),
   );
 
   /// One look in every light: the app is always Jewel night.
@@ -103,12 +133,20 @@ ThemeData buildTheme(Brightness brightness) {
   final text = base.textTheme.apply(bodyColor: p.ink, displayColor: p.ink);
   return base.copyWith(
     textTheme: text.copyWith(
-      displaySmall: text.displaySmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.5),
-      headlineMedium: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+      displaySmall: text.displaySmall?.copyWith(
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.5,
+      ),
+      headlineMedium: text.headlineMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
       headlineSmall: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
       titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
       titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-      labelLarge: text.labelLarge?.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.2),
+      labelLarge: text.labelLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.2,
+      ),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: p.paper,
@@ -116,7 +154,10 @@ ThemeData buildTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: false,
-      titleTextStyle: text.titleLarge?.copyWith(fontWeight: FontWeight.w700, fontFamily: fontFamily),
+      titleTextStyle: text.titleLarge?.copyWith(
+        fontWeight: FontWeight.w800,
+        fontFamily: fontFamily,
+      ),
     ),
     cardTheme: CardThemeData(
       color: p.card,
@@ -124,26 +165,32 @@ ThemeData buildTheme(Brightness brightness) {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: p.rule, width: 1.5),
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: p.rule, width: 2),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: p.accent,
+        // The candy face is painted by the background builder.
+        backgroundColor: Colors.transparent,
+        shadowColor: Colors.transparent,
         foregroundColor: p.tileInk,
-        disabledBackgroundColor: p.rule,
+        disabledBackgroundColor: Colors.transparent,
         disabledForegroundColor: p.inkFaint,
-        minimumSize: const Size(48, 52),
-        padding: const EdgeInsets.symmetric(horizontal: 22),
-        // A game button: a darker gold edge under the face.
+        minimumSize: const Size(48, 54),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFFC99A00), width: 2),
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: p.candyRim, width: 2),
         ),
         elevation: 0,
-        textStyle: const TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w700, fontSize: 16),
-      ),
+        textStyle: const TextStyle(
+          fontFamily: fontFamily,
+          fontWeight: FontWeight.w800,
+          fontSize: 17,
+          letterSpacing: 0.3,
+        ),
+      ).copyWith(backgroundBuilder: candyButtonFace),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
@@ -151,13 +198,20 @@ ThemeData buildTheme(Brightness brightness) {
         minimumSize: const Size(48, 52),
         side: BorderSide(color: p.rule, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: const TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600, fontSize: 16),
+        textStyle: const TextStyle(
+          fontFamily: fontFamily,
+          fontWeight: FontWeight.w600,
+          fontSize: 16,
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: p.ink,
-        textStyle: const TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontFamily: fontFamily,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -178,31 +232,55 @@ ThemeData buildTheme(Brightness brightness) {
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: p.card,
+      backgroundColor: p.sunken,
       surfaceTintColor: Colors.transparent,
+      height: 74,
       indicatorColor: p.accent,
+      indicatorShape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+      ),
       labelTextStyle: WidgetStatePropertyAll(
-        TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600, fontSize: 12, color: p.ink),
+        TextStyle(
+          fontFamily: fontFamily,
+          fontWeight: FontWeight.w800,
+          fontSize: 12.5,
+          color: p.ink,
+        ),
       ),
       iconTheme: WidgetStateProperty.resolveWith(
-        (s) => IconThemeData(color: s.contains(WidgetState.selected) ? p.tileInk : p.ink),
+        (s) => IconThemeData(
+          size: 28,
+          color: s.contains(WidgetState.selected) ? p.tileInk : p.inkSoft,
+        ),
       ),
     ),
     navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: p.card,
+      backgroundColor: p.sunken,
       indicatorColor: p.accent,
       selectedIconTheme: IconThemeData(color: p.tileInk),
       unselectedIconTheme: IconThemeData(color: p.inkSoft),
-      selectedLabelTextStyle: TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600, color: p.ink),
-      unselectedLabelTextStyle: TextStyle(fontFamily: fontFamily, color: p.inkSoft),
+      selectedLabelTextStyle: TextStyle(
+        fontFamily: fontFamily,
+        fontWeight: FontWeight.w600,
+        color: p.ink,
+      ),
+      unselectedLabelTextStyle: TextStyle(
+        fontFamily: fontFamily,
+        color: p.inkSoft,
+      ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: p.card,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
     ),
-    dialogTheme: DialogThemeData(backgroundColor: p.card, surfaceTintColor: Colors.transparent),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p.card,
+      surfaceTintColor: Colors.transparent,
+    ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: p.card,
@@ -212,10 +290,16 @@ ThemeData buildTheme(Brightness brightness) {
     dividerTheme: DividerThemeData(color: p.rule, thickness: 1, space: 1),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
-        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.accent : p.card),
-        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.tileInk : p.ink),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.accent : p.card,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.tileInk : p.ink,
+        ),
         side: WidgetStatePropertyAll(BorderSide(color: p.rule, width: 1.5)),
-        textStyle: const WidgetStatePropertyAll(TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w700)),
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w700),
+        ),
       ),
     ),
   );

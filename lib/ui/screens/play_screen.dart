@@ -18,6 +18,7 @@ import '../theme.dart';
 import '../widgets/celebration.dart';
 import '../widgets/juice.dart';
 import '../widgets/play_parts.dart';
+import '../widgets/candy.dart';
 import '../widgets/sheet_views.dart';
 import '../widgets/tile_row.dart';
 
@@ -459,7 +460,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
               _MoreMenu(game: game, feedback: feedback, playing: playing),
             ],
           ),
-          body: SafeArea(
+          body: CandyBackdrop(
+            child: SafeArea(
             top: false,
             child: playing
                 ? Stack(
@@ -499,6 +501,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                     ],
                   )
                 : _beforeStart(context),
+            ),
           ),
         );
       },

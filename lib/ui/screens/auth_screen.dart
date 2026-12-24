@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/auth_repository.dart';
 import '../theme.dart';
+import '../widgets/candy.dart';
 import '../widgets/password_field.dart';
 import 'forgot_password_screen.dart';
 
@@ -87,7 +88,8 @@ class _AuthScreenState extends State<AuthScreen> {
     final t = Theme.of(context).textTheme;
     final auth = context.watch<AuthRepository>();
     return Scaffold(
-      body: SafeArea(
+      body: CandyBackdrop(
+        child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -220,6 +222,7 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
             ),
           ),
+        ),
         ),
       ),
     );
