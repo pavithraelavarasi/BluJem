@@ -15,6 +15,7 @@ import '../../data/avatar_store.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
 import '../widgets/juice.dart';
+import '../widgets/session_panel.dart';
 
 /// Today at a glance: the newest puzzle out, every slot of today's (morning
 /// afternoon and night, or Sunday's Mega BluJem) with when a locked one opens, and
@@ -195,6 +196,7 @@ class HomeScreen extends StatelessWidget {
                       button: button,
                       status: status,
                       slot: awaiting ? null : day.slotKind.heading,
+                      kind: awaiting ? null : day.slotKind,
                       onPlay: loading ? null : (isToday ? () => onOpen(day) : onPlayToday),
                     ),
                   )
@@ -307,16 +309,17 @@ class _SlotTile extends StatelessWidget {
             slot.opensOnPublish ? "Not out yet — we'll notify you" : 'Not out yet — check back soon',
             Icons.hourglass_empty_rounded,
           );
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      color: now ? p.accentSoft : null,
-      shape: now
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: p.accent, width: 2.5),
-            )
-          : null,
-      child: ListTile(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SessionPanel(
+      slot: slot,
+      locked: ready == null,
+      highlighted: now,
+      radius: 22,
+      padding: EdgeInsets.zero,
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
         onTap: ready == null ? null : () => onOpen(ready),
         leading: Icon(switch (slot) {
           Slot.evening => Icons.wb_twilight_rounded,
@@ -348,6 +351,8 @@ class _SlotTile extends StatelessWidget {
         subtitle: Text(subtitle, style: TextStyle(color: p.inkSoft)),
         trailing: Icon(icon, color: done ? p.success : (ready == null ? p.inkFaint : p.ink)),
       ),
+      ),
+      ),
     );
   }
 }
@@ -360,10 +365,14 @@ class _TodayCard extends StatelessWidget {
     required this.status,
     required this.slot,
     required this.onPlay,
+    this.kind,
   });
 
   final String headline, body, button;
   final String? slot;
+
+  /// Which session's look the card wears.
+  final Slot? kind;
   final RunStatus status;
 
   /// Null while today's puzzles are still loading.
@@ -373,20 +382,9 @@ class _TodayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final t = Theme.of(context).textTheme;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        // A candy-bright card: pink melting into violet, gold rim, a soft glow.
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFF6FB0), Color(0xFFB45CFF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: p.accent, width: 3),
-        boxShadow: const [
-          BoxShadow(color: Color(0x66FF6FB0), blurRadius: 22, offset: Offset(0, 8)),
-        ],
-      ),
+    return SessionPanel(
+      slot: kind,
+      highlighted: true,
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

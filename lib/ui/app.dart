@@ -21,6 +21,7 @@ import 'screens/play_screen.dart';
 import 'screens/profile_screen.dart';
 import 'theme.dart';
 import 'widgets/candy.dart';
+import 'widgets/game_nav.dart';
 import 'widgets/guide.dart';
 import 'widgets/splash.dart';
 
@@ -180,13 +181,10 @@ class _ShellState extends State<_Shell> {
     }
     return Scaffold(
       body: body,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab.clamp(0, pages.length - 1),
-        onDestinationSelected: _select,
-        destinations: [
-          for (final (icon, selected, label) in destinations)
-            NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selected), label: label),
-        ],
+      bottomNavigationBar: GameNavBar(
+        selected: _tab.clamp(0, pages.length - 1),
+        onSelect: _select,
+        items: destinations,
       ),
     );
   }
