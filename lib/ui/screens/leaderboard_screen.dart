@@ -6,6 +6,8 @@ import '../../data/profile_service.dart';
 import '../../data/score_repository.dart';
 import '../../models/records.dart';
 import '../theme.dart';
+import '../tokens.dart';
+import '../widgets/gem_art.dart';
 import '../widgets/common.dart';
 
 /// The points board for today, this week or all time.
@@ -127,8 +129,12 @@ class LeaderboardScreenState extends State<LeaderboardScreen> {
                       )
                     : ListView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                        itemCount: board.entries.length,
-                        itemBuilder: (_, i) => _Row(entry: board.entries[i]),
+                        // The top three stand on a podium above; the rest follow in rows.
+                        itemCount: board.entries.length >= 3 ? board.entries.length - 2 : board.entries.length,
+                        itemBuilder: (_, i) {
+                          if (board.entries.length < 3) return _Row(entry: board.entries[i]);
+                          return i == 0 ? _Podium(top: board.entries.take(3).toList()) : _Row(entry: board.entries[i + 2]);
+                        },
                       ),
               ),
             ),
@@ -146,14 +152,15 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    const medals = [Color(0xFFE8C547), Color(0xFFC0C4CC), Color(0xFFD08B4F)];
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: entry.you ? p.accentSoft : p.card,
+        elevation: entry.you ? 6 : 0,
+        shadowColor: p.accent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: entry.you ? p.accent : p.rule),
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: entry.you ? p.accent : p.rule, width: entry.you ? 3 : 2),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -163,20 +170,11 @@ class _Row extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 34,
-                  height: 34,
+                  width: 38,
+                  height: 38,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: entry.rank <= 3 ? medals[entry.rank - 1] : p.sunken,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    '${entry.rank}',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: entry.rank <= 3 ? const Color(0xFF1C1B19) : p.ink,
-                    ),
-                  ),
+                  decoration: BoxDecoration(color: p.sunken, shape: BoxShape.circle, border: Border.all(color: p.rule, width: 2)),
+                  child: Text('${entry.rank}', style: TextStyle(fontWeight: FontWeight.w800, color: p.ink)),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -253,4 +251,88 @@ Future<void> showPlayerProfile(BuildContext context, ScoreEntry entry) {
       );
     },
   );
+}
+
+/// The top three on a podium: Gold in the middle, Silver and Bronze beside it,
+/// each with a framed initial and a medal.
+class _Podium extends StatelessWidget {
+  const _Podium({required this.top});
+  final List<ScoreEntry> top;
+
+  @override
+  Widget build(BuildContext context) {
+    final order = [top[1], top[0], top[2]];
+    const kinds = [MedalKind.silver, MedalKind.gold, MedalKind.bronze];
+    const heights = [78.0, 108.0, 62.0];
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var i = 0; i < 3; i++)
+            Expanded(child: _Step(entry: order[i], kind: kinds[i], height: heights[i])),
+        ],
+      ),
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  const _Step({required this.entry, required this.kind, required this.height});
+  final ScoreEntry entry;
+  final MedalKind kind;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final initial = entry.name.trim().isEmpty ? '?' : entry.name.trim().characters.first.toUpperCase();
+    return GestureDetector(
+      onTap: entry.key.startsWith('row') ? null : () => showPlayerProfile(context, entry),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          MedalIcon(kind: kind, size: kind == MedalKind.gold ? 54 : 44),
+          Container(
+            width: kind == MedalKind.gold ? 62 : 52,
+            height: kind == MedalKind.gold ? 62 : 52,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: p.card,
+              border: Border.all(color: kind.color, width: 4),
+              boxShadow: Gem.glow(kind.color, entry.you ? 1 : 0.4),
+            ),
+            child: Text(initial, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: p.ink)),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            entry.you ? '${entry.name} (you)' : entry.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+          ),
+          Container(
+            height: height,
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            alignment: Alignment.topCenter,
+            padding: const EdgeInsets.only(top: 8),
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [kind.color, Color.lerp(kind.color, Gem.navy, 0.5)!],
+              ),
+            ),
+            child: Text(
+              '${entry.points}\npts',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w900, height: 1.1, color: Gem.navy),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

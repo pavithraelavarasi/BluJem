@@ -12,6 +12,7 @@ import '../../models/records.dart';
 import '../share_card.dart';
 import '../theme.dart';
 import 'celebration.dart';
+import 'gem_art.dart';
 import 'guide.dart';
 import 'juice.dart';
 import 'share_win_button.dart';
@@ -788,11 +789,23 @@ class _CompletionBody extends StatelessWidget {
             const SizedBox(height: 8),
             StarPop(
               color: p.accent,
-              child: Icon(
-                game.board.finalRow.revealed ? Icons.visibility_rounded : Icons.emoji_events_rounded,
-                size: 56,
-                color: p.accent,
-              ),
+              child: game.board.finalRow.revealed
+                  ? Icon(Icons.visibility_rounded, size: 56, color: p.accent)
+                  // The victory gem, on a gold medal, between two stars.
+                  : SizedBox(
+                      height: 92,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          const Padding(padding: EdgeInsets.only(bottom: 14), child: StarIcon(size: 26)),
+                          const SizedBox(width: 6),
+                          const MedalIcon(kind: MedalKind.gold, size: 92),
+                          const SizedBox(width: 6),
+                          const Padding(padding: EdgeInsets.only(bottom: 14), child: StarIcon(size: 26)),
+                        ],
+                      ),
+                    ),
             ),
             const SizedBox(height: 8),
             TitleSlam(

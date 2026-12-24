@@ -9,6 +9,7 @@ import '../../models/puzzle.dart';
 import '../../models/records.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/gem_art.dart';
 
 /// Every puzzle there is to play — a weekday's three slots, and Sunday's
 /// Mega BluJem — in two windows: the month's calendar stays put at the top,
@@ -286,7 +287,7 @@ class _MonthCalendar extends StatelessWidget {
                     return Padding(
                       padding: const EdgeInsets.all(2),
                       child: Material(
-                        color: medal ?? (hasPuzzle ? p.sunken : Colors.transparent),
+                        color: hasPuzzle ? p.sunken : Colors.transparent,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                           side: picked
@@ -299,6 +300,8 @@ class _MonthCalendar extends StatelessWidget {
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
+                              if (medal != null)
+                                MedalIcon(kind: solved ? MedalKind.gold : MedalKind.silver, size: 34, ribbon: false),
                               Text(
                                 '$d',
                                 style: TextStyle(

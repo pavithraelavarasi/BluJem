@@ -141,6 +141,8 @@ class MedalPainter extends CustomPainter {
         ..strokeWidth = max(1.5, r * 0.1)
         ..color = _shade(color, -.22),
     );
+    // Without a ribbon the medal is a plain disc, a place for a number.
+    if (!ribbon) return;
     canvas.drawPath(starPath(c, r * 0.5, r * 0.22), Paint()..color = _shade(color, -.25));
     canvas.drawPath(starPath(c - Offset(0, r * 0.03), r * 0.46, r * 0.2), Paint()..color = _shade(color, .3));
   }
