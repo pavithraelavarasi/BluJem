@@ -15,10 +15,12 @@ import '../../game/game_controller.dart';
 import '../feedback.dart';
 import '../share_card.dart';
 import '../theme.dart';
+import '../tokens.dart';
 import '../widgets/celebration.dart';
 import '../widgets/juice.dart';
 import '../widgets/play_parts.dart';
 import '../widgets/candy.dart';
+import '../widgets/gem_art.dart';
 import '../widgets/sheet_views.dart';
 import '../widgets/tile_row.dart';
 
@@ -442,8 +444,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                       ? 'See the full cartoon again'
                       : 'See the full cartoon (−${GameController.peekPoints} points)',
                   onPressed: () => unawaited(_fullCartoon()),
-                  icon: const Icon(Icons.image_search_rounded),
-                  color: context.palette.accent,
+                  icon: const _GlowIcon(Icons.image_search_rounded, Gem.gemBlue),
                 ),
               if (playing && !game.completed)
                 IconButton(
@@ -452,8 +453,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                   onPressed: game.hinting || game.hintTarget(_focus) == null
                       ? null
                       : () => unawaited(_hint(game.hintTarget(_focus)!)),
-                  icon: const Icon(Icons.lightbulb_rounded),
-                  color: context.palette.accent,
+                  icon: const _GlowIcon(Icons.lightbulb_rounded, Gem.gold),
                 ),
               IconButton(
                 tooltip: 'How to play',
@@ -833,10 +833,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
             child: Semantics(
               image: true,
               label: 'Cartoon for the riddle',
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.file(file, fit: BoxFit.contain, gaplessPlayback: true),
-              ),
+              child: CartoonFrame(child: Image.file(file, fit: BoxFit.contain, gaplessPlayback: true)),
             ),
           );
         },
@@ -848,35 +845,20 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     );
   }
 
-  /// One dot a word: filled in the word's colour once solved, longer for the
-  /// one showing. Tap a dot to go to that word.
+  /// One gemstone a word: lit in the word's colour once solved, a little
+  /// larger for the one showing. Tap a gem to go to that word.
   Widget _wordDots(BuildContext context) {
     final p = context.palette;
     final words = game.board.words;
-    Widget dot(int i, Color color, bool done, VoidCallback onTap) => GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          width: i == _wordPage ? 26 : 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: done ? color : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: done ? color : p.inkFaint, width: 2),
-          ),
-        ),
+    final withFinal = game.board.allWordsSolved;
+    return Center(
+      child: ProgressGems(
+        lit: [for (final w in words) w.solved, if (withFinal) game.board.finalRow.solved],
+        colors: [for (var i = 0; i < words.length; i++) p.rowColor(i), p.accent],
+        current: _wordPage,
+        size: 30,
+        onTap: (i) => _showWord(i < words.length ? words[i].id : finalRowId),
       ),
-    );
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var i = 0; i < words.length; i++) dot(i, p.rowColor(i), words[i].solved, () => _showWord(words[i].id)),
-        if (game.board.allWordsSolved)
-          dot(words.length, p.accent, game.board.finalRow.solved, () => _showWord(finalRowId)),
-      ],
     );
   }
 
@@ -1167,6 +1149,29 @@ class _SparkPainter extends CustomPainter {
 
 /// The answer row's frame: it glows gently when every word is in, and says
 /// so, without giving anything away.
+/// A top-bar action as a small glowing gem: a round, lit button with the icon in it.
+class _GlowIcon extends StatelessWidget {
+  const _GlowIcon(this.icon, this.color);
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 38,
+    height: 38,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: RadialGradient(
+        center: const Alignment(-0.3, -0.4),
+        colors: [Color.lerp(color, Colors.white, 0.55)!, color],
+      ),
+      border: Border.all(color: Color.lerp(color, Gem.navy, 0.35)!, width: 2),
+      boxShadow: [BoxShadow(color: color.withValues(alpha: 0.55), blurRadius: 12, spreadRadius: 0.5)],
+    ),
+    child: Icon(icon, size: 22, color: Gem.navy),
+  );
+}
+
 class _FinalCard extends StatefulWidget {
   const _FinalCard({required this.ready, required this.active, required this.solved, required this.child});
   final bool ready;
@@ -1221,7 +1226,16 @@ class _FinalCardState extends State<_FinalCard> with SingleTickerProviderStateMi
           padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
           child: AnimatedBuilder(
             animation: _glow,
-            builder: (context, child) => Transform.scale(scale: 1 + 0.04 * sin(_glow.value * pi), child: child),
+            // When all four words are in, a golden glow breathes behind the letters.
+            builder: (context, child) => DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(color: Gem.gold.withValues(alpha: 0.38 * sin(_glow.value * pi)), blurRadius: 30, spreadRadius: 4),
+                ],
+              ),
+              child: Transform.scale(scale: 1 + 0.04 * sin(_glow.value * pi), child: child),
+            ),
             child: widget.child,
           ),
         ),

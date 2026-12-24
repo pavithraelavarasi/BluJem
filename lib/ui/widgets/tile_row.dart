@@ -745,7 +745,16 @@ class _Tile extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         decoration: BoxDecoration(
-          color: face,
+          // A game piece: lighter on top, deeper toward its bottom edge.
+          color: empty ? face : null,
+          gradient: empty
+              ? null
+              : LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color.lerp(face, Colors.white, 0.32)!, face, Color.lerp(face, edge, 0.22)!],
+                  stops: const [0, 0.45, 1],
+                ),
           borderRadius: radius,
           border: Border.all(color: empty ? p.rule : edge, width: empty ? 1.5 : 2),
           boxShadow: empty
@@ -763,6 +772,20 @@ class _Tile extends StatelessWidget {
           alignment: Alignment.topCenter,
           clipBehavior: Clip.none,
           children: [
+            // The light catching the top edge.
+            if (!empty)
+              Positioned(
+                left: size * 0.14,
+                right: size * 0.14,
+                top: size * 0.05,
+                height: size * 0.13,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(size * 0.1),
+                    color: Colors.white.withValues(alpha: solved ? 0.4 : 0.55),
+                  ),
+                ),
+              ),
             // A circled letter, as printed: a dark circle inside the square.
             if (circled)
               Padding(
@@ -793,7 +816,7 @@ class _Tile extends StatelessWidget {
                     letter,
                     style: TextStyle(
                       fontSize: size * 0.54,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                       color: next ? p.cursor : p.tileInk,
                       height: 1,
                     ),

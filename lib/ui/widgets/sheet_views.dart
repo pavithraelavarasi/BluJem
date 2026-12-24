@@ -94,15 +94,7 @@ class CartoonView extends StatelessWidget {
             label: 'Cartoon. Tap to open full screen',
             child: GestureDetector(
               onTap: () => showZoomable(context, SheetCrop(image: sheet.image, region: sheet.cartoon)),
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: p.rule),
-                  color: Colors.white,
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: SheetCrop(image: sheet.image, region: sheet.cartoon),
-              ),
+              child: CartoonFrame(child: SheetCrop(image: sheet.image, region: sheet.cartoon)),
             ),
           ),
         );
@@ -156,5 +148,27 @@ void showWholeSheet(BuildContext context, Puzzle puzzle) {
       builder: (context, snap) =>
           snap.data == null ? const CircularProgressIndicator() : PuzzlePage(layout: layout, cartoon: snap.data!),
     ),
+  );
+}
+
+/// The cartoon as an illustrated card: a warm paper mount in a gold frame with
+/// a soft shadow. The picture itself is never cropped or covered.
+class CartoonFrame extends StatelessWidget {
+  const CartoonFrame({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(5),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(22),
+      color: const Color(0xFFFFF4DC),
+      border: Border.all(color: const Color(0xFFFFC83D), width: 3),
+      boxShadow: const [
+        BoxShadow(color: Color(0xFFB07600), offset: Offset(0, 4)),
+        BoxShadow(color: Color(0x40000000), blurRadius: 16, offset: Offset(0, 8)),
+      ],
+    ),
+    child: ClipRRect(borderRadius: BorderRadius.circular(16), child: child),
   );
 }

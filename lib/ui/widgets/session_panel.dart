@@ -125,8 +125,13 @@ class _ScenePainter extends CustomPainter {
       case Slot.night:
         // Small tiles keep the moon clear of their lock icon.
         final moon = size.height < 120 ? Offset(size.width * 0.62, size.height / 2) : Offset(size.width - 36, 34);
-        canvas.drawCircle(moon, 20, Paint()..color = const Color(0xFFFFF3C4).withValues(alpha: 0.9 * a));
-        canvas.drawCircle(moon + const Offset(9, -6), 18, Paint()..color = const Color(0xFF4B3BB8));
+        // A crescent: a disc with a bite taken out of it.
+        final crescent = Path.combine(
+          PathOperation.difference,
+          Path()..addOval(Rect.fromCircle(center: moon, radius: 20)),
+          Path()..addOval(Rect.fromCircle(center: moon + const Offset(9, -6), radius: 18)),
+        );
+        canvas.drawPath(crescent, Paint()..color = const Color(0xFFFFF3C4).withValues(alpha: 0.95 * a));
         final star = Paint()..color = Colors.white.withValues(alpha: 0.8 * a);
         for (final (x, y, r) in [(0.1, 0.2, 2.0), (0.3, 0.1, 1.5), (0.55, 0.28, 2.2), (0.72, 0.12, 1.6), (0.88, 0.6, 2.0), (0.2, 0.7, 1.6), (0.45, 0.85, 2.0)]) {
           canvas.drawCircle(Offset(size.width * x, size.height * y), r, star);
