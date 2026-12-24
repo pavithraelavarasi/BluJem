@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:no_screenshot/no_screenshot.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/dates.dart';
 import '../../data/puzzle_library.dart';
@@ -198,9 +199,43 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       );
   }
 
+  bool _tipChecked = false;
+
+  /// Once per phone, the first time a puzzle is being played: how to lock
+  /// letters. Nothing else is said about it on the board.
+  Future<void> _lockTip() async {
+    if (_tipChecked) return;
+    _tipChecked = true;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('lock_tip_seen_v1') == true) return;
+    await prefs.setBool('lock_tip_seen_v1', true);
+    if (!mounted || game.completed) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 7),
+          showCloseIcon: true,
+          closeIconColor: Colors.white,
+          // Above the letters, not over them.
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 150),
+          content: Row(
+            children: [
+              const Icon(Icons.lock_rounded, color: Gem.gold),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text('Tip: hold a letter to lock it. Slide across several to lock them together.'),
+              ),
+            ],
+          ),
+        ),
+      );
+  }
+
   void _onGame() {
     if (game.started && !game.completed) {
       _shake.start();
+      _lockTip();
     } else {
       _shake.stop();
     }
