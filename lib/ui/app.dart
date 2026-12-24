@@ -83,6 +83,7 @@ class _ShellState extends State<_Shell> {
   ];
 
   /// Admins also get the puzzle upload.
+  static const _showUpload = false;
   static const _admin = (Icons.upload_outlined, Icons.upload_rounded, 'Upload');
 
   @override
@@ -115,7 +116,10 @@ class _ShellState extends State<_Shell> {
     if (!kIsWeb && Platform.isIOS) {
       final release = await store.newerOnAppStore();
       if (release == null || !mounted) return;
-      await showDialog<void>(context: context, builder: (_) => _StoreUpdateDialog(release: release));
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _StoreUpdateDialog(release: release),
+      );
     } else {
       await store.offerPlayUpdate();
     }
@@ -135,7 +139,9 @@ class _ShellState extends State<_Shell> {
 
   @override
   Widget build(BuildContext context) {
-    final admin = context.select<AuthRepository, bool>((a) => a.account?.isAdmin ?? false);
+    // The Upload tab is switched off for now (set [_showUpload] back to true
+    // to bring it back for admins); puzzles are uploaded from the admin web page.
+    final admin = _showUpload && context.select<AuthRepository, bool>((a) => a.account?.isAdmin ?? false);
     final pages = [
       HomeScreen(
         onPlayToday: _play,
@@ -148,7 +154,9 @@ class _ShellState extends State<_Shell> {
       if (admin) const AdminScreen(),
     ];
     final destinations = [..._destinations, if (admin) _admin];
-    final body = CandyBackdrop(child: IndexedStack(index: _tab.clamp(0, pages.length - 1), children: pages));
+    final body = CandyBackdrop(
+      child: IndexedStack(index: _tab.clamp(0, pages.length - 1), children: pages),
+    );
     final wide = MediaQuery.sizeOf(context).width >= 720;
     final p = context.palette;
 
@@ -179,12 +187,34 @@ class _ShellState extends State<_Shell> {
         ),
       );
     }
+    // The bar floats over the same sky as the pages, not on a strip of its own.
     return Scaffold(
-      body: body,
-      bottomNavigationBar: GameNavBar(
-        selected: _tab.clamp(0, pages.length - 1),
-        onSelect: _select,
-        items: destinations,
+      backgroundColor: Colors.transparent,
+      body: CandyBackdrop(
+        child: Column(
+          children: [
+            // Pages end just above the bar; their last few pixels fade out, so
+            // scrolling content never meets a hard edge.
+            Expanded(
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (r) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.white, Colors.white, Colors.transparent],
+                  stops: [0, 0.965, 1],
+                ).createShader(r),
+                // The bar already clears the home indicator; the pages must not reserve it twice.
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeBottom: true,
+                  child: IndexedStack(index: _tab.clamp(0, pages.length - 1), children: pages),
+                ),
+              ),
+            ),
+            GameNavBar(selected: _tab.clamp(0, pages.length - 1), onSelect: _select, items: destinations),
+          ],
+        ),
       ),
     );
   }

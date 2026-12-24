@@ -15,29 +15,29 @@ class GameNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: p.sunken,
-        border: Border(top: BorderSide(color: p.accent.withValues(alpha: 0.7), width: 3)),
-        boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 16, offset: Offset(0, -4))],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-          child: Row(
-            children: [
-              for (final (i, (outline, filled, label)) in items.indexed)
-                Expanded(
-                  child: _NavItem(
-                    icon: i == selected ? filled : outline,
-                    label: label,
-                    on: i == selected,
-                    onTap: () => onSelect(i),
+    // A floating bar with its own colour and a gold rim, clear of the screen edges.
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+        // No fill, rim or shadow of its own: the buttons sit on the page's sky.
+        child: DecoratedBox(
+          decoration: const BoxDecoration(),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 2),
+            child: Row(
+              children: [
+                for (final (i, (outline, filled, label)) in items.indexed)
+                  Expanded(
+                    child: _NavItem(
+                      icon: i == selected ? filled : outline,
+                      label: label,
+                      on: i == selected,
+                      onTap: () => onSelect(i),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -64,22 +64,22 @@ class _NavItem extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: const BoxConstraints(minHeight: 52),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               AnimatedSlide(
                 duration: still ? Duration.zero : Gem.slow,
                 curve: Curves.elasticOut,
-                offset: Offset(0, on ? -0.12 : 0),
+                offset: Offset.zero,
                 child: AnimatedScale(
                   duration: still ? Duration.zero : Gem.slow,
                   curve: Curves.elasticOut,
                   scale: on ? 1.12 : 1,
                   child: AnimatedContainer(
                     duration: Gem.normal,
-                    width: 52,
-                    height: 38,
+                    width: 50,
+                    height: 34,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(20),
                       gradient: on ? Gem.goldFace : null,
@@ -96,7 +96,8 @@ class _NavItem extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: on ? FontWeight.w900 : FontWeight.w700,
-                  color: on ? p.accent : p.inkSoft,
+                  color: Colors.white,
+                  shadows: const [Shadow(color: Color(0xAA0E2A7A), blurRadius: 4, offset: Offset(0, 1))],
                 ),
               ),
             ],

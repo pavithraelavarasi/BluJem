@@ -172,11 +172,21 @@ class HomeScreen extends StatelessWidget {
                   StreakPill(days: stats.currentStreak, safe: stats.solvedToday),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               // The name on a line of its own, so a long one wraps instead of being cut off.
               // The name on a line of its own, so a long one wraps instead of being cut off.
-              Text('${greeting(DateTime.now())},', style: t.headlineMedium),
-              Text('${_firstName(account?.displayName)}!', style: t.headlineMedium?.copyWith(color: p.accent)),
+              Text.rich(
+                TextSpan(
+                  text: '${greeting(DateTime.now())}, ',
+                  children: [
+                    TextSpan(
+                      text: '${_firstName(account?.displayName)}!',
+                      style: TextStyle(color: p.accent),
+                    ),
+                  ],
+                ),
+                style: t.headlineMedium,
+              ),
               if (account != null)
                 Text(
                   '$solvedToday of ${slots.length} solved today',

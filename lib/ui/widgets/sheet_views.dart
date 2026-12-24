@@ -159,16 +159,12 @@ class CartoonFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(5),
+    padding: EdgeInsets.zero,
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(18),
       color: const Color(0xFFFFF4DC),
-      border: Border.all(color: const Color(0xFFFFC83D), width: 3),
-      boxShadow: const [
-        BoxShadow(color: Color(0xFFB07600), offset: Offset(0, 4)),
-        BoxShadow(color: Color(0x40000000), blurRadius: 16, offset: Offset(0, 8)),
-      ],
+      border: Border.all(color: const Color(0xFFFFC83D), width: 2.5),
     ),
-    child: ClipRRect(borderRadius: BorderRadius.circular(16), child: child),
+    child: ClipRRect(borderRadius: BorderRadius.circular(15.5), child: child),
   );
 }
