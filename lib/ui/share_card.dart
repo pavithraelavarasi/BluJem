@@ -598,7 +598,7 @@ void _winFooter(Canvas canvas, double top, double h) {
   );
   _fitText(
     canvas,
-    'A new puzzle every day. Free!',
+    'Three new puzzles every day. Free!',
     footer.top + 116,
     size: 34,
     weight: FontWeight.w700,
