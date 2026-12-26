@@ -43,7 +43,7 @@ ${body}
 const HOME = page('BluJem', `
 <h1>BluJem</h1>
 <p class="tag">BluJem: a daily word puzzle game.</p>
-<p>Every day there is a new puzzle: unscramble four scrambled words, then use the circled letters to solve the riddle that goes with the cartoon.</p>
+<p>Every day brings three new puzzles (morning, afternoon and night, Sundays too): unscramble four scrambled words, then use the circled letters to solve the riddle that goes with the cartoon.</p>
 <ul>
 	<li>Tap the letters in the order of the word, or drag a letter to where it goes.</li>
 	<li>Shake the phone to mix the letters again.</li>

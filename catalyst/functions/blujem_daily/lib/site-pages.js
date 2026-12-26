@@ -46,7 +46,7 @@ ${body}
 const HOME = page('BluJem', `
 <h1>BluJem</h1>
 <p class="tag">BluJem: a daily word puzzle game.</p>
-<p>Every day there is a new puzzle: unscramble four scrambled words, then use the circled letters to solve the riddle that goes with the cartoon.</p>
+<p>Every day brings three new puzzles (morning, afternoon and night, Sundays too): unscramble four scrambled words, then use the circled letters to solve the riddle that goes with the cartoon.</p>
 <ul>
 	<li>Tap the letters in the order of the word, or drag a letter to where it goes.</li>
 	<li>Shake the phone to mix the letters again.</li>
@@ -104,7 +104,7 @@ const DOWNLOAD = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2b1d7a">
-<title>Get BluJem — a new puzzle every day</title>
+<title>Get BluJem — three new puzzles every day</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
@@ -199,7 +199,7 @@ const DOWNLOAD = `<!doctype html>
 <body><main>
 	<div class="logo" aria-label="BluJem"><span class="tile">B</span><span class="tile">L</span><span class="tile">U</span><span class="tile">J</span><span class="tile">E</span><span class="tile">M</span></div>
 	<h1>Unscramble. Crack it. <span>Brag.</span></h1>
-	<p class="tag">Four scrambled words and a cartoon riddle — fresh every day.</p>
+	<p class="tag">Four scrambled words and a cartoon riddle — three new puzzles every day!</p>
 	<span class="free">Free to play</span>
 
 	<div class="how">
