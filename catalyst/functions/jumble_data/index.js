@@ -416,8 +416,9 @@ async function saveDraft(app, body) {
 
 /**
  * The MCP connector for ChatGPT (lib/mcp.js): drafts only. Its own key,
- * MCP_KEY, as "Authorization: Bearer <key>", header x-blujem-key, or ?key= in
- * the address (ChatGPT's "no authentication" connectors can only do the last).
+ * MCP_KEY, as header x-blujem-key or ?key= in the address (ChatGPT's "no
+ * authentication" connectors can only do the last). Catalyst's gateway takes
+ * the Authorization header for its own OAuth, so Bearer cannot be used.
  * Unset, nothing is accepted.
  */
 async function mcpEndpoint(req, res, url) {
@@ -448,7 +449,7 @@ async function mcpEndpoint(req, res, url) {
 			for (let i = 0; i < days; i++) {
 				const day = indiaDate(Date.parse(`${from}T00:00:00+05:30`) + i * 86400000);
 				const rows = await rowsOn(day);
-				for (const slot of Object.keys(SLOTS)) {
+				for (const slot of ['morning', 'evening', 'night']) {
 					const row = rows.find((r) => (r.Slot || defaultSlot(day)) === slot);
 					lines.push(`${day} ${slot}: ${row ? statusOf(row) : 'EMPTY'}`);
 				}
@@ -456,7 +457,7 @@ async function mcpEndpoint(req, res, url) {
 			return toolText(lines.join('\n'));
 		},
 		get: async (args) => {
-			if (!isIsoDate(args.date) || !SLOTS[args.slot]) return toolText('Give a date (yyyy-MM-dd) and a slot.', true);
+			if (!isIsoDate(args.date) || !['morning', 'evening', 'night'].includes(args.slot)) return toolText('Give a date (yyyy-MM-dd) and a slot.', true);
 			const row = (await rowsOn(args.date)).find((r) => (r.Slot || defaultSlot(args.date)) === args.slot);
 			if (!row) return toolText(`Nothing uploaded for ${args.date} ${args.slot}.`);
 			const answers = answersOf(row);
