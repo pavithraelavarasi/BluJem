@@ -8,6 +8,7 @@ const { asBool, puzzleFromRow, playerView, answersOf, isComplete } = require('./
 const { patternOf, cleanPattern, cleanFinalAnswer } = require('./lib/puzzle-text');
 const { prepareUpload, cartoonKey, imageType } = require('./lib/upload');
 const { uploadPage } = require('./lib/upload-page');
+const { handleRpc, uploadBody, toolText } = require('./lib/mcp');
 const { keyMatches, cartoonSource, wordlessSource, prepareDraft, draftPlace } = require('./lib/gpt-upload');
 const { wordlessKey, isWordlessKey, cartoonKeysFor } = require('./lib/wordless');
 const { announceOnPublish, dueAtTimer, announce } = require('./lib/notify');
@@ -348,30 +349,38 @@ async function gptUpload(req, res) {
 	if (!keyMatches(req.headers['x-blujem-key'], process.env.GPT_UPLOAD_KEY)) {
 		return sendJson(res, 401, { error: 'Not allowed.' });
 	}
-	const body = await readBody(req);
-	const prepared = prepareDraft(body);
-	if (prepared.problems.length) return sendJson(res, 400, { problems: prepared.problems });
-	const source = cartoonSource(body);
-	if (source.problem) return sendJson(res, 400, { problems: [source.problem] });
+	const out = await saveDraft(catalyst.initialize(req, { scope: 'admin' }), await readBody(req));
+	return sendJson(res, out.status, out.json);
+}
 
-	const app = catalyst.initialize(req, { scope: 'admin' });
+/**
+ * Checks a puzzle sent by the Custom GPT or the MCP connector and stores it as
+ * a draft. Returns { status, json } for the caller to send back.
+ */
+async function saveDraft(app, body) {
+	const reply = (status, json) => ({ status, json });
+	const prepared = prepareDraft(body);
+	if (prepared.problems.length) return reply(400, { problems: prepared.problems });
+	const source = cartoonSource(body);
+	if (source.problem) return reply(400, { problems: [source.problem] });
+
 	const { values } = prepared;
 	const rows = (await zcql(app, `SELECT * FROM ${PUZZLES} WHERE PublishDate = '${quote(values.PublishDate)}'`))
 		.map((r) => r[PUZZLES]).filter(Boolean);
 	const place = draftPlace(rows, values.PublishDate, values.Slot);
-	if (place.conflict) return sendJson(res, 409, { problems: [place.conflict] });
+	if (place.conflict) return reply(409, { problems: [place.conflict] });
 
 	let bytes;
 	if (source.url) {
 		const download = await fetch(source.url);
-		if (!download.ok) return sendJson(res, 400, { problems: ['The cartoon could not be downloaded from ChatGPT.'] });
+		if (!download.ok) return reply(400, { problems: ['The cartoon could not be downloaded from ChatGPT.'] });
 		bytes = Buffer.from(await download.arrayBuffer());
 	} else {
 		bytes = Buffer.from(source.base64, 'base64');
 	}
 	const type = imageType(bytes);
-	if (!type) return sendJson(res, 400, { problems: ['The cartoon must be a PNG or JPEG picture.'] });
-	if (bytes.length > MAX_SHEET_BYTES) return sendJson(res, 413, { problems: ['That cartoon is too large (10 MB at most).'] });
+	if (!type) return reply(400, { problems: ['The cartoon must be a PNG or JPEG picture.'] });
+	if (bytes.length > MAX_SHEET_BYTES) return reply(413, { problems: ['That cartoon is too large (10 MB at most).'] });
 
 	// Its own key, so a draft never touches the picture of a published puzzle.
 	const sheetKey = `drafts/${values.PublishDate}/${values.Slot}/cartoon.${type === 'image/png' ? 'png' : 'jpg'}`;
@@ -379,18 +388,18 @@ async function gptUpload(req, res) {
 
 	// A second picture, when sent, is the wordless cartoon for the share card.
 	const wordless = wordlessSource(body);
-	if (wordless.problem) return sendJson(res, 400, { problems: [wordless.problem] });
+	if (wordless.problem) return reply(400, { problems: [wordless.problem] });
 	if (wordless.url || wordless.base64) {
 		let extra;
 		if (wordless.url) {
 			const got = await fetch(wordless.url);
-			if (!got.ok) return sendJson(res, 400, { problems: ['The wordless cartoon could not be downloaded from ChatGPT.'] });
+			if (!got.ok) return reply(400, { problems: ['The wordless cartoon could not be downloaded from ChatGPT.'] });
 			extra = Buffer.from(await got.arrayBuffer());
 		} else {
 			extra = Buffer.from(wordless.base64, 'base64');
 		}
 		const problem = await saveWordless(app, sheetKey, extra);
-		if (problem) return sendJson(res, 400, { problems: [problem] });
+		if (problem) return reply(400, { problems: [problem] });
 	}
 
 	const row = { ...values, SheetKey: sheetKey };
@@ -398,11 +407,76 @@ async function gptUpload(req, res) {
 	const saved = place.replace
 		? await table.updateRow({ ROWID: place.replace.ROWID, PuzzleId: place.replace.PuzzleId, ...row })
 		: await table.insertRow({ PuzzleId: crypto.randomUUID(), ...row });
-	return sendJson(res, 200, {
+	return reply(200, {
 		draft: true,
 		message: `Saved as a draft for ${values.PublishDate} (${SLOTS[values.Slot].label}). An admin checks and publishes it on the upload page.`,
 		puzzleId: saved.PuzzleId || place.replace?.PuzzleId || ''
 	});
+}
+
+/**
+ * The MCP connector for ChatGPT (lib/mcp.js): drafts only. Its own key,
+ * MCP_KEY, as "Authorization: Bearer <key>", header x-blujem-key, or ?key= in
+ * the address (ChatGPT's "no authentication" connectors can only do the last).
+ * Unset, nothing is accepted.
+ */
+async function mcpEndpoint(req, res, url) {
+	const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+	const given = bearer || req.headers['x-blujem-key'] || url.searchParams.get('key');
+	if (!keyMatches(given, process.env.MCP_KEY)) {
+		res.writeHead(401, { 'Content-Type': 'application/json', 'WWW-Authenticate': 'Bearer' });
+		return res.end(JSON.stringify({ error: 'Not allowed.' }));
+	}
+	if (req.method !== 'POST') {
+		res.writeHead(405, { Allow: 'POST' });
+		return res.end();
+	}
+	const app = catalyst.initialize(req, { scope: 'admin' });
+	const rowsOn = async (date) => (await zcql(app, `SELECT * FROM ${PUZZLES} WHERE PublishDate = '${quote(date)}'`))
+		.map((r) => r[PUZZLES]).filter(Boolean);
+	const statusOf = (row) => (asBool(row.Published) ? 'published' : isComplete(row) ? 'draft' : 'incomplete draft');
+	const tools = {
+		upload: async (args) => {
+			const out = await saveDraft(app, uploadBody(args));
+			if (out.status === 200) return toolText(out.json.message);
+			return toolText((out.json.problems || [out.json.error || 'Not saved.']).join('\n'), true);
+		},
+		list: async (args) => {
+			const from = isIsoDate(args.from) ? args.from : indiaDate();
+			const days = Math.min(Math.max(parseInt(args.days, 10) || 7, 1), 31);
+			const lines = [];
+			for (let i = 0; i < days; i++) {
+				const day = indiaDate(Date.parse(`${from}T00:00:00+05:30`) + i * 86400000);
+				const rows = await rowsOn(day);
+				for (const slot of Object.keys(SLOTS)) {
+					const row = rows.find((r) => (r.Slot || defaultSlot(day)) === slot);
+					lines.push(`${day} ${slot}: ${row ? statusOf(row) : 'EMPTY'}`);
+				}
+			}
+			return toolText(lines.join('\n'));
+		},
+		get: async (args) => {
+			if (!isIsoDate(args.date) || !SLOTS[args.slot]) return toolText('Give a date (yyyy-MM-dd) and a slot.', true);
+			const row = (await rowsOn(args.date)).find((r) => (r.Slot || defaultSlot(args.date)) === args.slot);
+			if (!row) return toolText(`Nothing uploaded for ${args.date} ${args.slot}.`);
+			const answers = answersOf(row);
+			return toolText(JSON.stringify({
+				date: args.date, slot: args.slot, status: statusOf(row),
+				words: answers.words, finalAnswer: answers.finalAnswer,
+				clue: row.FinalClue || '', quip: row.Quip || ''
+			}, null, 2));
+		}
+	};
+	const msg = await readBody(req);
+	const answer = Array.isArray(msg)
+		? (await Promise.all(msg.map((m) => handleRpc(m, tools)))).filter(Boolean)
+		: await handleRpc(msg, tools);
+	if (answer === null || (Array.isArray(answer) && !answer.length)) {
+		res.writeHead(202);
+		return res.end();
+	}
+	res.writeHead(200, { 'Content-Type': 'application/json' });
+	return res.end(JSON.stringify(answer));
 }
 
 /**
@@ -1360,6 +1434,8 @@ module.exports = async (req, res) => {
 		if (/\/cron\/notify\/?$/.test(path)) return await timerNotify(req, res);
 		// The BluJem Custom GPT: its own key, drafts only.
 		if (req.method === 'POST' && /\/gpt\/puzzle\/?$/.test(path)) return await gptUpload(req, res);
+		// The MCP connector for ChatGPT: its own key, drafts only.
+		if (/\/mcp\/?$/.test(path)) return await mcpEndpoint(req, res, new URL(req.url, `https://${req.headers.host || 'localhost'}`));
 		// The copy to the Jambav org project (lib/migrate.js): its own key.
 		if (req.method === 'POST' && /\/migrate\/[a-z-]+\/?$/.test(path)) {
 			const route = path.replace(/\/+$/, '').split('/').slice(-2).join('/');
