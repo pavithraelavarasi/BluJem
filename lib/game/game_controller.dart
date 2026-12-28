@@ -95,6 +95,13 @@ class GameController extends ChangeNotifier {
   /// What a hint costs on its word.
   static const hintPoints = 5;
 
+  /// A word's points by the hints it has used (as the server scores it): 20, then 15, 10, 5.
+  static const wordPoints = [20, 15, 10, 5];
+
+  /// What word [rowId] is worth now, after the hints it has used.
+  int wordWorth(int rowId) =>
+      wordPoints[(hintsFor(rowId).shown + (letterHints[rowId] ?? 0)).clamp(0, wordPoints.length - 1)];
+
   /// This run earns points, so using a hint or a shuffle costs some.
   bool get pointsAtStake => started && !completed && scores.available && !playedBefore && !alreadyScored;
   Map<int, RowHints> rowHints = const {};

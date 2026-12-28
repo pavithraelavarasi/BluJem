@@ -223,9 +223,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
             children: [
               const Icon(Icons.lock_rounded, color: Gem.gold),
               const SizedBox(width: 12),
-              const Expanded(
-                child: Text('Tip: hold a letter to lock it. Slide across several to lock them together.'),
-              ),
+              const Expanded(child: Text('Tip: hold a letter to lock it. Slide across several to lock them together.')),
             ],
           ),
         ),
@@ -473,22 +471,31 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                 const SizedBox(width: 6),
               ],
               if (playing) ClockChip(game: game),
-              if (playing && !game.completed && (game.peekCosts || game.cartoonPeeked) && game.puzzle.wordlessKey.isNotEmpty)
+              if (playing &&
+                  !game.completed &&
+                  (game.peekCosts || game.cartoonPeeked) &&
+                  game.puzzle.wordlessKey.isNotEmpty)
                 IconButton(
                   tooltip: game.cartoonPeeked
                       ? 'See the full cartoon again'
                       : 'See the full cartoon (−${GameController.peekPoints} points)',
                   onPressed: () => unawaited(_fullCartoon()),
-                  icon: const _GlowIcon(Icons.image_search_rounded, Gem.gemBlue),
+                  icon: _CostBadge(
+                    cost: game.peekCosts && !game.cartoonPeeked ? GameController.peekPoints : 0,
+                    child: const _GlowIcon(Icons.image_search_rounded, Gem.gemBlue),
+                  ),
                 ),
               if (playing && !game.completed)
                 IconButton(
-                  tooltip: 'Hint',
+                  tooltip: game.pointsAtStake ? 'Hint (−${GameController.hintPoints} points)' : 'Hint',
                   // Its own buzz and chime come with the hint.
                   onPressed: game.hinting || game.hintTarget(_focus) == null
                       ? null
                       : () => unawaited(_hint(game.hintTarget(_focus)!)),
-                  icon: const _GlowIcon(Icons.lightbulb_rounded, Gem.gold),
+                  icon: _CostBadge(
+                    cost: game.pointsAtStake ? GameController.hintPoints : 0,
+                    child: const _GlowIcon(Icons.lightbulb_rounded, Gem.gold),
+                  ),
                 ),
               IconButton(
                 tooltip: 'How to play',
@@ -500,45 +507,45 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
           ),
           body: CandyBackdrop(
             child: SafeArea(
-            top: false,
-            child: playing
-                ? Stack(
-                    key: _bodyKey,
-                    children: [
-                      _board(context),
-                      if (_celebrate) const Positioned.fill(child: ConfettiBurst()),
-                      if (_praise case final praise?)
-                        if (praise.at case final at?)
-                          // Over the word just solved, small, so the next
-                          // word stays in sight and the clock keeps its value.
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            top: at.dy - 20,
-                            child: Center(
-                              child: PraiseBanner(
-                                key: ValueKey(praise.tick),
-                                text: praise.text,
-                                color: praise.color,
-                                small: true,
+              top: false,
+              child: playing
+                  ? Stack(
+                      key: _bodyKey,
+                      children: [
+                        _board(context),
+                        if (_celebrate) const Positioned.fill(child: ConfettiBurst()),
+                        if (_praise case final praise?)
+                          if (praise.at case final at?)
+                            // Over the word just solved, small, so the next
+                            // word stays in sight and the clock keeps its value.
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              top: at.dy - 20,
+                              child: Center(
+                                child: PraiseBanner(
+                                  key: ValueKey(praise.tick),
+                                  text: praise.text,
+                                  color: praise.color,
+                                  small: true,
+                                ),
+                              ),
+                            )
+                          else
+                            Positioned.fill(
+                              child: Align(
+                                alignment: const Alignment(0, -0.3),
+                                child: PraiseBanner(
+                                  key: ValueKey(praise.tick),
+                                  text: praise.text,
+                                  color: praise.color,
+                                  big: praise.big,
+                                ),
                               ),
                             ),
-                          )
-                        else
-                          Positioned.fill(
-                            child: Align(
-                              alignment: const Alignment(0, -0.3),
-                              child: PraiseBanner(
-                                key: ValueKey(praise.tick),
-                                text: praise.text,
-                                color: praise.color,
-                                big: praise.big,
-                              ),
-                            ),
-                          ),
-                    ],
-                  )
-                : _beforeStart(context),
+                      ],
+                    )
+                  : _beforeStart(context),
             ),
           ),
         );
@@ -726,7 +733,10 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Show it (−${GameController.peekPoints})')),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text('Show it (−${GameController.peekPoints})'),
+            ),
           ],
         ),
       );
@@ -746,7 +756,10 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
               onTap: () => Navigator.pop(c),
               child: InteractiveViewer(
                 maxScale: 4,
-                child: ClipRRect(borderRadius: BorderRadius.circular(16), child: CartoonView(puzzle: game.puzzle)),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: CartoonView(puzzle: game.puzzle),
+                ),
               ),
             ),
             IconButton.filled(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close_rounded)),
@@ -820,10 +833,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   void _heldLetter() {
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     messenger.showSnackBar(
-      const SnackBar(
-        content: Text('This letter is locked. Long-press it to unlock.'),
-        duration: Duration(seconds: 2),
-      ),
+      const SnackBar(content: Text('This letter is locked. Long-press it to unlock.'), duration: Duration(seconds: 2)),
     );
   }
 
@@ -845,7 +855,10 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     final puzzle = game.puzzle;
     // The final-answer page shows the cartoon with its words, as printed.
     final whole =
-        game.board.allWordsSolved || game.completed || puzzle.wordlessKey.isEmpty || _wordPage >= game.board.words.length;
+        game.board.allWordsSolved ||
+        game.completed ||
+        puzzle.wordlessKey.isEmpty ||
+        _wordPage >= game.board.words.length;
     Widget child;
     if (whole) {
       child = CartoonView(key: const ValueKey('whole'), puzzle: puzzle);
@@ -886,13 +899,35 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     final p = context.palette;
     final words = game.board.words;
     final withFinal = game.board.allWordsSolved;
-    return Center(
-      child: ProgressGems(
-        lit: [for (final w in words) w.solved, if (withFinal) game.board.finalRow.solved],
-        colors: [for (var i = 0; i < words.length; i++) p.rowColor(i), p.accent],
-        current: _wordPage,
-        size: 30,
-        onTap: (i) => _showWord(i < words.length ? words[i].id : finalRowId),
+    final onWord = _wordPage < words.length ? words[_wordPage] : null;
+    return SizedBox(
+      width: double.infinity,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          ProgressGems(
+            lit: [for (final w in words) w.solved, if (withFinal) game.board.finalRow.solved],
+            colors: [for (var i = 0; i < words.length; i++) p.rowColor(i), p.accent],
+            current: _wordPage,
+            size: 30,
+            onTap: (i) => _showWord(i < words.length ? words[i].id : finalRowId),
+          ),
+          // What the word showing is worth now: it drops by 5 with each hint.
+          if (onWord != null && game.pointsAtStake)
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: _WordWorth(
+                    points: game.wordWorth(onWord.id),
+                    solved: onWord.solved,
+                    color: p.rowColor(_wordPage),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -970,6 +1005,121 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
           onMeaning: () => _showMeaning(w.letters),
         ),
       ),
+    );
+  }
+}
+
+/// What a word is worth right now, in a small pill above it. Each hint takes
+/// 5 off: the number ticks down and flashes how much was lost. Once the word
+/// is right it shows what was won.
+class _WordWorth extends StatefulWidget {
+  const _WordWorth({required this.points, required this.solved, required this.color});
+  final int points;
+  final bool solved;
+  final Color color;
+
+  @override
+  State<_WordWorth> createState() => _WordWorthState();
+}
+
+class _WordWorthState extends State<_WordWorth> {
+  int _lost = 0;
+
+  @override
+  void didUpdateWidget(_WordWorth old) {
+    super.didUpdateWidget(old);
+    if (widget.points < old.points) {
+      setState(() => _lost = old.points - widget.points);
+      Future<void>.delayed(const Duration(milliseconds: 1600), () {
+        if (mounted) setState(() => _lost = 0);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final fast = reduceMotion(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: widget.solved ? p.successSoft : Gem.navy.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(Gem.rPill),
+            border: Border.all(color: widget.solved ? p.success : widget.color, width: 1.5),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.diamond_rounded, size: 14, color: widget.solved ? p.success : Gem.gold),
+              const SizedBox(width: 5),
+              AnimatedSwitcher(
+                duration: fast ? Duration.zero : Gem.quick,
+                transitionBuilder: (c, a) => ScaleTransition(
+                  scale: a,
+                  child: FadeTransition(opacity: a, child: c),
+                ),
+                child: Text(
+                  widget.solved ? '+${widget.points} pts' : '${widget.points} pts',
+                  key: ValueKey('${widget.points}${widget.solved}'),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: widget.solved ? p.success : Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        AnimatedOpacity(
+          duration: fast ? Duration.zero : Gem.quick,
+          opacity: _lost > 0 ? 1 : 0,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Text(
+              '−$_lost',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFFFF6B6B)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A small "−5" on a button's corner: what pressing it costs. Nothing when [cost] is 0.
+class _CostBadge extends StatelessWidget {
+  const _CostBadge({required this.cost, required this.child});
+  final int cost;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (cost <= 0) return child;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        Positioned(
+          right: -6,
+          bottom: -5,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE5484D),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white, width: 1.5),
+            ),
+            child: Text(
+              '−$cost',
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.white, height: 1.2),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1266,7 +1416,11 @@ class _FinalCardState extends State<_FinalCard> with SingleTickerProviderStateMi
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
-                  BoxShadow(color: Gem.gold.withValues(alpha: 0.38 * sin(_glow.value * pi)), blurRadius: 30, spreadRadius: 4),
+                  BoxShadow(
+                    color: Gem.gold.withValues(alpha: 0.38 * sin(_glow.value * pi)),
+                    blurRadius: 30,
+                    spreadRadius: 4,
+                  ),
                 ],
               ),
               child: Transform.scale(scale: 1 + 0.04 * sin(_glow.value * pi), child: child),
