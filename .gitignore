@@ -72,3 +72,6 @@ tools/.image-sync/
 
 # Android build output
 /android/build/
+
+# Team chat requests read from Cliq (tools/cliq_inbox.js)
+/requests/

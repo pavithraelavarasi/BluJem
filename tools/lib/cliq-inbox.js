@@ -1,21 +1,22 @@
 'use strict';
 
 /**
- * The team's Cliq channel as a silent inbox. A timer asks Cliq, now and then,
- * for what was posted in the channel since the last look; messages from the
- * people on the allowlist are kept in the Requests table for triage
- * (todo / bug / feature). Nothing is ever posted back to the channel.
+ * The team's Cliq channel as a silent inbox, read on this Mac by
+ * tools/cliq_inbox.js. It asks Cliq for what was posted in the channel since
+ * the last look, and the messages of the people on the allowlist are appended
+ * to requests/inbox.jsonl for triage (todo / bug / feature). Nothing is ever
+ * posted back to the channel.
  *
- * It only READS Cliq and WRITES one row per message. Nothing here changes the
- * game, the puzzles or a player, and chat text is never run or trusted: it is
- * stored as plain text for a person (or Claude, under that person's say-so).
+ * It only READS Cliq and WRITES local files. Chat text is never run or
+ * trusted: it is stored as plain text for a person (or Claude, under that
+ * person's say-so) to read.
  *
- * Settings, all secret, in catalyst-config.json:
+ * Settings, in the gitignored tools/.env.cliq (or the environment):
  *  - CLIQ_READ_CLIENT_ID / CLIQ_READ_CLIENT_SECRET / CLIQ_READ_REFRESH_TOKEN:
  *      a Zoho Self Client with ZohoCliq.Messages.READ and ZohoCliq.Channels.READ
  *  - CLIQ_CHANNEL_NAME: the channel, e.g. "JP - BluJem"
  *  - CLIQ_INBOX_ALLOW: Cliq user ids allowed to log requests, comma separated.
- *      Unset, nothing is kept (the poll just lists who it saw, to pick from).
+ *      Unset, nothing is kept (the run just lists who it saw, to pick from).
  * Optional: CLIQ_API (default https://cliq.zoho.in), CLIQ_ACCOUNTS
  *  (default https://accounts.zoho.in), CLIQ_INBOX_START_HOURS (first look-back, 24).
  */

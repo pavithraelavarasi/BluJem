@@ -18,7 +18,6 @@ const oldIds = require('./lib/old-ids');
 const { migrate } = require('./lib/migrate');
 const forwarding = require('./lib/forward');
 const cliq = require('./lib/cliq');
-const cliqInbox = require('./lib/cliq-inbox');
 const { place } = require('./lib/placement');
 const { adoptOldId } = oldIds;
 
@@ -413,40 +412,6 @@ async function saveDraft(app, body) {
 		message: `Saved as a draft for ${values.PublishDate} (${SLOTS[values.Slot].label}). An admin checks and publishes it on the upload page.`,
 		puzzleId: saved.PuzzleId || place.replace?.PuzzleId || ''
 	});
-}
-
-/**
- * The Cliq channel inbox (lib/cliq-inbox.js), read silently by the timer: asks
- * Cliq for what the team posted since the last look and keeps the messages of
- * the allowed people in the Requests table. Posts nothing back. Same key as
- * the other timer (CRON_KEY, header x-cron-key or ?key=).
- */
-async function timerCliqInbox(req, res) {
-	const key = process.env.CRON_KEY || '';
-	const url = new URL(req.url, 'https://localhost');
-	const given = String(req.headers['x-cron-key'] || url.searchParams.get('key') || '');
-	if (!key || given.length !== key.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key))) {
-		return sendJson(res, 401, { error: 'Not allowed.' });
-	}
-	if (!cliqInbox.configured()) return sendJson(res, 200, { saved: 0, note: 'Cliq reading is not set up.' });
-	const app = catalyst.initialize(req, { scope: 'admin' });
-	const newest = (await zcql(app, 'SELECT SentAt FROM Requests ORDER BY SentAt DESC LIMIT 1'))
-		.map((r) => Number(r.Requests?.SentAt) || 0)[0] || 0;
-	let messages;
-	try {
-		messages = await cliqInbox.fetchMessages(process.env, fetch, cliqInbox.startFrom(newest));
-	} catch (error) {
-		return sendJson(res, 200, { saved: 0, error: String(error.message || error).slice(0, 200) });
-	}
-	const ids = messages.map((m) => String(m.id || '')).filter(Boolean);
-	const known = new Set();
-	for (const id of ids) {
-		if ((await zcql(app, `SELECT ROWID FROM Requests WHERE MessageId = '${quote(id)}'`)).length) known.add(id);
-	}
-	const { rows, seen } = cliqInbox.interpret(messages, { allow: cliqInbox.allowed(), known });
-	const table = app.datastore().table('Requests');
-	for (const row of rows) await table.insertRow(row);
-	return sendJson(res, 200, { saved: rows.length, otherSenders: seen });
 }
 
 /**
@@ -1468,8 +1433,6 @@ module.exports = async (req, res) => {
 		}
 		// The timer may call with GET or POST, whichever the console sends.
 		if (/\/cron\/notify\/?$/.test(path)) return await timerNotify(req, res);
-		// The silent Cliq channel inbox: same timer key, reads Cliq, writes Requests rows.
-		if (/\/cron\/cliq-inbox\/?$/.test(path)) return await timerCliqInbox(req, res);
 		// The BluJem Custom GPT: its own key, drafts only.
 		if (req.method === 'POST' && /\/gpt\/puzzle\/?$/.test(path)) return await gptUpload(req, res);
 		// The MCP connector for ChatGPT: its own key, drafts only.
