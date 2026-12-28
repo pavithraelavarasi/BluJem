@@ -480,10 +480,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                       ? 'See the full cartoon again'
                       : 'See the full cartoon (−${GameController.peekPoints} points)',
                   onPressed: () => unawaited(_fullCartoon()),
-                  icon: _CostBadge(
-                    cost: game.peekCosts && !game.cartoonPeeked ? GameController.peekPoints : 0,
-                    child: const _GlowIcon(Icons.image_search_rounded, Gem.gemBlue),
-                  ),
+                  icon: const _GlowIcon(Icons.image_search_rounded, Gem.gemBlue),
                 ),
               if (playing && !game.completed)
                 IconButton(
@@ -492,10 +489,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                   onPressed: game.hinting || game.hintTarget(_focus) == null
                       ? null
                       : () => unawaited(_hint(game.hintTarget(_focus)!)),
-                  icon: _CostBadge(
-                    cost: game.pointsAtStake ? GameController.hintPoints : 0,
-                    child: const _GlowIcon(Icons.lightbulb_rounded, Gem.gold),
-                  ),
+                  icon: const _GlowIcon(Icons.lightbulb_rounded, Gem.gold),
                 ),
               IconButton(
                 tooltip: 'How to play',
@@ -1082,40 +1076,6 @@ class _WordWorthState extends State<_WordWorth> {
             child: Text(
               '−$_lost',
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFFFF6B6B)),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// A small "−5" on a button's corner: what pressing it costs. Nothing when [cost] is 0.
-class _CostBadge extends StatelessWidget {
-  const _CostBadge({required this.cost, required this.child});
-  final int cost;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (cost <= 0) return child;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        child,
-        Positioned(
-          right: -6,
-          bottom: -5,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE5484D),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.white, width: 1.5),
-            ),
-            child: Text(
-              '−$cost',
-              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.white, height: 1.2),
             ),
           ),
         ),
