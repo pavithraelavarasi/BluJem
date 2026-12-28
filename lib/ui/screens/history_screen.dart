@@ -8,6 +8,7 @@ import '../../data/records_repository.dart';
 import '../../models/puzzle.dart';
 import '../../models/records.dart';
 import '../theme.dart';
+import '../tokens.dart';
 import '../widgets/common.dart';
 import '../widgets/gem_art.dart';
 
@@ -196,9 +197,11 @@ const _gold = Color(0xFFE8C547);
 const _silver = Color(0xFFC3C8CF);
 const _medalInk = Color(0xFF1C1B19);
 
-/// A month: tapping a puzzle day picks it. A day's colour is its medal, the
-/// picked one is ringed in blue, and Sundays carry the Mega BluJem's star.
-class _MonthCalendar extends StatelessWidget {
+/// The calendar. It starts as one week, which leaves the screen to the list;
+/// the arrow in its header opens the whole month. Tapping a puzzle day picks
+/// it. A day's colour is its medal, the picked one is ringed in blue, and
+/// Sundays carry the Mega BluJem's star.
+class _MonthCalendar extends StatefulWidget {
   const _MonthCalendar({
     required this.month,
     required this.selected,
@@ -216,127 +219,199 @@ class _MonthCalendar extends StatelessWidget {
   final ValueChanged<DateTime> onPick;
 
   @override
+  State<_MonthCalendar> createState() => _MonthCalendarState();
+}
+
+class _MonthCalendarState extends State<_MonthCalendar> {
+  bool _open = false;
+
+  /// Any day of the week shown while the calendar is a single week.
+  DateTime _weekOf = dateOnly(DateTime.now());
+
+  /// The Sunday that starts [day]'s week.
+  static DateTime _sunday(DateTime day) => DateTime(day.year, day.month, day.day - day.weekday % 7);
+
+  void _toggle() {
+    setState(() {
+      _open = !_open;
+      if (_open) {
+        // The month holding the week that was showing.
+        if (_weekOf.year != widget.month.year || _weekOf.month != widget.month.month) {
+          widget.onMonth(DateTime(_weekOf.year, _weekOf.month));
+        }
+      } else {
+        final today = dateOnly(DateTime.now());
+        final picked = widget.selected;
+        _weekOf =
+            picked ?? (today.year == widget.month.year && today.month == widget.month.month ? today : widget.month);
+      }
+    });
+  }
+
+  Widget _cell(BuildContext context, DateTime day, DateTime today) {
+    final p = context.palette;
+    final list = widget.puzzleDays[day] ?? const <Puzzle>[];
+    final hasPuzzle = list.isNotEmpty;
+    final count = list.where(widget.solved).length;
+    final solved = hasPuzzle && count == list.length;
+    final some = count > 0 && !solved;
+    final isToday = day == today;
+    final picked = day == widget.selected;
+    final mega = list.any((p) => p.slotKind == Slot.sunday);
+    final medal = solved ? _gold : (some ? _silver : null);
+    return Padding(
+      padding: const EdgeInsets.all(2),
+      child: Material(
+        color: hasPuzzle ? p.sunken : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: picked
+              ? const BorderSide(color: _mega, width: 3)
+              : (isToday ? BorderSide(color: p.ink, width: 2) : BorderSide.none),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: hasPuzzle ? () => widget.onPick(day) : null,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (medal != null) MedalIcon(kind: solved ? MedalKind.gold : MedalKind.silver, size: 34, ribbon: false),
+              Text(
+                '${day.day}',
+                style: TextStyle(
+                  fontWeight: hasPuzzle ? FontWeight.w700 : FontWeight.w400,
+                  color: medal != null ? _medalInk : (hasPuzzle ? p.ink : p.inkFaint),
+                ),
+              ),
+              if (mega) const Positioned(top: 2, right: 3, child: Icon(Icons.star_rounded, size: 11, color: _mega)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final today = dateOnly(DateTime.now());
+    final month = widget.month;
     final first = DateTime(month.year, month.month);
     final days = DateTime(month.year, month.month + 1, 0).day;
     final lead = first.weekday % 7; // Sunday first.
+    final weekStart = _sunday(_weekOf);
+    final weekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day + 6);
+    final earliest = widget.puzzleDays.keys.isEmpty
+        ? weekStart
+        : _sunday(widget.puzzleDays.keys.reduce((a, b) => a.isBefore(b) ? a : b));
+    final String title;
+    if (_open) {
+      title = '${monthDay(first).split(' ').first} ${month.year}';
+    } else if (weekStart.month == weekEnd.month) {
+      title = '${monthDay(weekStart).split(' ').first} ${weekStart.year}';
+    } else {
+      title = '${monthDay(weekStart).substring(0, 3)} - ${monthDay(weekEnd).substring(0, 3)} ${weekEnd.year}';
+    }
+    final canBack = _open ? true : weekStart.isAfter(earliest);
+    final canNext = _open ? first.isBefore(DateTime(today.year, today.month)) : weekEnd.isBefore(today);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Previous month',
-                  onPressed: () => onMonth(DateTime(month.year, month.month - 1)),
-                  icon: const Icon(Icons.chevron_left_rounded),
-                ),
-                Expanded(
-                  child: Text(
-                    '${monthDay(first).split(' ').first} ${month.year}',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium,
+        padding: EdgeInsets.fromLTRB(12, _open ? 12 : 4, 12, _open ? 12 : 8),
+        child: AnimatedSize(
+          duration: Gem.normal,
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: _open ? 'Previous month' : 'Previous week',
+                    onPressed: canBack
+                        ? () => _open
+                              ? widget.onMonth(DateTime(month.year, month.month - 1))
+                              : setState(() => _weekOf = DateTime(weekStart.year, weekStart.month, weekStart.day - 7))
+                        : null,
+                    icon: const Icon(Icons.chevron_left_rounded),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Next month',
-                  onPressed: first.isBefore(DateTime(today.year, today.month))
-                      ? () => onMonth(DateTime(month.year, month.month + 1))
-                      : null,
-                  icon: const Icon(Icons.chevron_right_rounded),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                for (final (i, d) in ['S', 'M', 'T', 'W', 'T', 'F', 'S'].indexed)
                   Expanded(
-                    child: Center(
-                      child: Text(
-                        d,
-                        style: TextStyle(color: i == 0 ? _mega : p.inkFaint, fontWeight: FontWeight.w700),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: _toggle,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(title, style: Theme.of(context).textTheme.titleMedium),
+                            const SizedBox(width: 2),
+                            Icon(
+                              _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                              semanticLabel: _open ? 'Show this week' : 'Show the whole month',
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            GridView.count(
-              crossAxisCount: 7,
-              // Wider than tall, so the calendar leaves room for the list.
-              childAspectRatio: 1.3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                for (var i = 0; i < lead; i++) const SizedBox.shrink(),
-                for (var d = 1; d <= days; d++)
-                  () {
-                    final day = DateTime(month.year, month.month, d);
-                    final list = puzzleDays[day] ?? const <Puzzle>[];
-                    final hasPuzzle = list.isNotEmpty;
-                    final count = list.where(this.solved).length;
-                    final solved = hasPuzzle && count == list.length;
-                    final some = count > 0 && !solved;
-                    final isToday = day == today;
-                    final picked = day == selected;
-                    final mega = list.any((p) => p.slotKind == Slot.sunday);
-                    final medal = solved ? _gold : (some ? _silver : null);
-                    return Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: Material(
-                        color: hasPuzzle ? p.sunken : Colors.transparent,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: picked
-                              ? const BorderSide(color: _mega, width: 3)
-                              : (isToday ? BorderSide(color: p.ink, width: 2) : BorderSide.none),
-                        ),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: hasPuzzle ? () => onPick(day) : null,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              if (medal != null)
-                                MedalIcon(kind: solved ? MedalKind.gold : MedalKind.silver, size: 34, ribbon: false),
-                              Text(
-                                '$d',
-                                style: TextStyle(
-                                  fontWeight: hasPuzzle ? FontWeight.w700 : FontWeight.w400,
-                                  color: medal != null ? _medalInk : (hasPuzzle ? p.ink : p.inkFaint),
-                                ),
-                              ),
-                              if (mega)
-                                const Positioned(
-                                  top: 2,
-                                  right: 3,
-                                  child: Icon(Icons.star_rounded, size: 11, color: _mega),
-                                ),
-                            ],
-                          ),
+                  IconButton(
+                    tooltip: _open ? 'Next month' : 'Next week',
+                    onPressed: canNext
+                        ? () => _open
+                              ? widget.onMonth(DateTime(month.year, month.month + 1))
+                              : setState(() => _weekOf = DateTime(weekStart.year, weekStart.month, weekStart.day + 7))
+                        : null,
+                    icon: const Icon(Icons.chevron_right_rounded),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  for (final (i, d) in ['S', 'M', 'T', 'W', 'T', 'F', 'S'].indexed)
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          d,
+                          style: TextStyle(color: i == 0 ? _mega : p.inkFaint, fontWeight: FontWeight.w700),
                         ),
                       ),
-                    );
-                  }(),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              GridView.count(
+                crossAxisCount: 7,
+                // Wider than tall, so the calendar leaves room for the list.
+                childAspectRatio: _open ? 1.3 : 1.15,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                children: _open
+                    ? [
+                        for (var i = 0; i < lead; i++) const SizedBox.shrink(),
+                        for (var d = 1; d <= days; d++) _cell(context, DateTime(month.year, month.month, d), today),
+                      ]
+                    : [
+                        for (var i = 0; i < 7; i++)
+                          _cell(context, DateTime(weekStart.year, weekStart.month, weekStart.day + i), today),
+                      ],
+              ),
+              if (_open) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 14,
+                  runSpacing: 6,
+                  children: [
+                    const _Legend(color: _gold, label: 'Gold · all solved'),
+                    const _Legend(color: _silver, label: 'Silver · some'),
+                    _Legend(color: p.sunken, label: 'Not solved'),
+                    if (widget.puzzleDays.values.any((l) => l.any((p) => p.slotKind == Slot.sunday)))
+                      const _Legend(color: _mega, label: 'Sunday Mega', star: true),
+                  ],
+                ),
               ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 14,
-              runSpacing: 6,
-              children: [
-                const _Legend(color: _gold, label: 'Gold · all solved'),
-                const _Legend(color: _silver, label: 'Silver · some'),
-                _Legend(color: p.sunken, label: 'Not solved'),
-                if (puzzleDays.values.any((l) => l.any((p) => p.slotKind == Slot.sunday)))
-                  const _Legend(color: _mega, label: 'Sunday Mega', star: true),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
