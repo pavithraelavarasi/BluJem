@@ -1,78 +1,56 @@
-# BluJemChat: the team's Cliq channel as an inbox
+# The team's Cliq channel as a silent inbox
 
-Someone in the team channel writes `@BluJemChat bug: the hint pill overlaps`.
-The bot saves it as a row in the `Requests` table and answers
-"Got it, logged as bug #12." Nothing else happens: no code runs, the game and
-the players are not touched. Triage (todo / bug / feature) and any work on the
-app come later and only with the admin's say-so.
+No bot, no @mention, nothing posted in the channel. A timer in Catalyst asks
+Cliq every few minutes what was posted in the channel **JP - BluJem** since the
+last look, and keeps the messages of the allowed people in a `Requests` table.
+A message starting `bug:`, `todo:` or `feature:` is labelled that way; the rest
+get their label when they are triaged.
 
-Only people listed in `CLIQ_INBOX_ALLOW` are accepted. Chat text is stored as
-plain text and never run.
+It only reads Cliq and writes `Requests` rows. The game, the puzzles and the
+players are not touched, and chat text is stored as plain text, never run.
+Messages from anyone not on the allowlist are not stored.
 
-## 1. Data Store table (Development)
+## 1. Data Store table `Requests` (Development)
 
-Create a table `Requests` with these columns (all Text / VarChar unless noted):
+| Column      | Type                    |
+| ----------- | ----------------------- |
+| Sender      | Var Char (Cliq user id) |
+| SenderName  | Var Char                |
+| Text        | Var Char 2000           |
+| Kind        | Var Char (`bug`, `todo`, `feature` or empty) |
+| Status      | Var Char (`new` when saved) |
+| MessageId   | Var Char                |
+| SentAt      | Big Int (Cliq's time, ms) |
 
-| Column      | Notes                                   |
-| ----------- | --------------------------------------- |
-| Sender      | the sender's Cliq email                 |
-| SenderName  |                                         |
-| Text        | Var Char 2000 (or Text)                 |
-| Kind        | `bug`, `todo`, `feature`, or empty      |
-| Status      | `new` when saved                        |
-| MessageId   | the Cliq message id, to avoid doubles   |
+## 2. A Zoho Self Client that can read the channel (you do this)
 
-## 2. Settings in `catalyst/functions/jumble_data/catalyst-config.json`
+1. Open the Zoho API console for India (api-console.zoho.in), Jambav org
+   account, and add a **Self Client**.
+2. Generate a grant code with scopes `ZohoCliq.Messages.READ,ZohoCliq.Channels.READ`,
+   10 minutes, any description.
+3. Exchange the code for a refresh token (Postman or curl, on
+   `https://accounts.zoho.in/oauth/v2/token`, `grant_type=authorization_code`).
+4. Put these in `catalyst/functions/jumble_data/catalyst-config.json` yourself
+   (gitignored; never paste them in chat): `CLIQ_READ_CLIENT_ID`,
+   `CLIQ_READ_CLIENT_SECRET`, `CLIQ_READ_REFRESH_TOKEN`.
 
-- `CLIQ_INBOX_KEY`: already generated; the bot sends it. Keep it secret.
-- `CLIQ_INBOX_ALLOW`: Cliq email addresses allowed to log requests, comma
-  separated (for example `you@zohocorp.com,rajendran@zohocorp.com`).
+The token reads as the account that created it, so use an account that is in
+the channel, and keep these three values secret. Only the one channel named in
+`CLIQ_CHANNEL_NAME` is ever asked for.
 
-Then deploy: `tools/deploy_jambav.sh jumble_data`.
+## 3. Who is allowed
 
-The address the bot calls:
+`CLIQ_INBOX_ALLOW` is a comma separated list of Cliq **user ids**. Leave it
+empty first: the timer then keeps nothing and its answer lists the people it
+saw in the channel with their ids, so you can pick yours and Rajendran's.
 
-    https://blujem-60058535742.development.catalystserverless.in/server/jumble_data/execute/cliq-inbox
+## 4. The timer
 
-## 3. The bot in Cliq
+Deploy (`tools/deploy_jambav.sh jumble_data`), then in the Catalyst console add
+a Cron job on Development calling
 
-1. Cliq, Bots & Tools, Bots, Create Bot. Name: **BluJemChat**. Add it to the
-   team channel.
-2. Open the bot's **Mention Handler** and paste the script below. Put the
-   function's address and `CLIQ_INBOX_KEY` where marked.
+    https://blujem-60058535742.development.catalystserverless.in/server/jumble_data/execute/cron/cliq-inbox
 
-```deluge
-// Mention Handler: runs when someone @mentions BluJemChat in a channel.
-headers = Map();
-headers.put("x-blujem-key", "PASTE_CLIQ_INBOX_KEY_HERE");
-headers.put("Content-Type", "application/json");
-
-payload = Map();
-payload.put("sender", user.get("email_id"));
-payload.put("name", user.get("first_name") + " " + ifnull(user.get("last_name"), ""));
-payload.put("text", message);
-payload.put("messageId", ifnull(message_id, ""));
-
-answer = invokeurl
-[
-	url :"PASTE_THE_ADDRESS_ABOVE_HERE"
-	type :POST
-	parameters :payload.toString()
-	headers :headers
-];
-
-reply = Map();
-reply.put("text", ifnull(answer.get("text"), "Sorry, I could not log that."));
-return reply;
-```
-
-If your Cliq's mention handler names the variables differently (`mentions`,
-`chat`, `message`), keep `user` and `message` as they are shown in the handler's
-parameter list.
-
-## 4. Try it
-
-In the channel: `@BluJemChat todo: test`. The bot should answer
-"Got it, logged as todo #1." and the row should show in `Requests`. A message
-from someone not in the list gets "Only the BluJem team can add requests here."
-and is not saved.
+every 5 minutes, with the same key as the puzzle timer (`CRON_KEY`, header
+`x-cron-key` or `?key=`). Its answer is `{ "saved": n, "otherSenders": [...] }`.
+The first look goes back `CLIQ_INBOX_START_HOURS` (24) hours.
