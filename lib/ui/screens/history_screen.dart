@@ -43,6 +43,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final day = _day;
     final puzzles = day == null ? library.available : (puzzleDays[day] ?? const <Puzzle>[]);
     final today = puzzleDate(DateTime.now());
+    // One row per day, newest first; puzzles with no date go last.
+    final rows = <({DateTime? day, List<Puzzle> puzzles})>[];
+    if (day != null) {
+      if (puzzles.isNotEmpty) rows.add((day: day, puzzles: puzzles));
+    } else {
+      final days = puzzleDays.keys.toList()..sort((a, b) => b.compareTo(a));
+      for (final d in days) {
+        rows.add((day: d, puzzles: puzzleDays[d]!));
+      }
+      for (final x in library.available.where((x) => x.day == null)) {
+        rows.add((day: null, puzzles: [x]));
+      }
+    }
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -87,14 +100,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 child: ListView.separated(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.only(bottom: 24),
-                  itemCount: puzzles.length,
+                  itemCount: rows.length,
                   separatorBuilder: (_, _) => Divider(indent: 20, endIndent: 20, color: p.rule),
-                  itemBuilder: (context, i) => _PuzzleTile(
-                    puzzle: puzzles[i],
-                    run: runs[puzzles[i].id],
-                    isToday: puzzles[i].publishDate == today,
-                    onTap: () => widget.onOpen(puzzles[i]),
-                  ),
+                  itemBuilder: (context, i) {
+                    final row = rows[i];
+                    // A day with its three puzzles on one row; the odd puzzle
+                    // stored with no date keeps its own line.
+                    if (row.day == null) {
+                      final x = row.puzzles.single;
+                      return _PuzzleTile(
+                        puzzle: x,
+                        run: runs[x.id],
+                        isToday: x.publishDate == today,
+                        onTap: () => widget.onOpen(x),
+                      );
+                    }
+                    return _DayTile(
+                      puzzles: row.puzzles,
+                      runs: runs,
+                      isToday: row.puzzles.first.publishDate == today,
+                      onOpen: widget.onOpen,
+                    );
+                  },
                 ),
               ),
             ),
@@ -114,6 +141,131 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final records = context.read<RecordsRepository>();
     final solved = puzzles.where((p) => records.finished(p.id)).length;
     return '$date · $solved of ${puzzles.length} solved';
+  }
+}
+
+/// A day on one row: its date, then a button for each of its puzzles (morning,
+/// afternoon, night) that opens it; a solved one shows a tick.
+class _DayTile extends StatelessWidget {
+  const _DayTile({required this.puzzles, required this.runs, required this.isToday, required this.onOpen});
+  final List<Puzzle> puzzles;
+  final Map<String, Completion> runs;
+  final bool isToday;
+  final ValueChanged<Puzzle> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final first = puzzles.first;
+    final solved = puzzles.where((x) => runs.containsKey(x.id)).length;
+    // Every day has three puzzles, though only the ones already open are listed;
+    // an old Sunday's single Mega BluJem counts as one.
+    final total = puzzles.any((x) => x.slotKind == Slot.sunday) ? puzzles.length : 3;
+    final all = solved >= total;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: all ? p.successSoft : p.sunken, borderRadius: BorderRadius.circular(14)),
+            child: all
+                ? Icon(Icons.check_rounded, color: p.success)
+                : Text(
+                    first.day == null ? '?' : '${first.day!.day}',
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                  ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        dayLabel(first.publishDate),
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    if (isToday) ...[const SizedBox(width: 8), _Badge('TODAY', color: p.accent)],
+                    const Spacer(),
+                    Text('$solved of $total', style: TextStyle(color: p.inkSoft, fontSize: 13)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (var i = 0; i < (puzzles.length < 3 && total == 3 ? 3 : puzzles.length); i++) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      Expanded(
+                        child: i < puzzles.length
+                            ? _SlotChip(
+                                puzzle: puzzles[i],
+                                done: runs.containsKey(puzzles[i].id),
+                                onTap: () => onOpen(puzzles[i]),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One puzzle of a day: its time of day with a sun, sunset or moon, a tick when
+/// solved; tap to play it (or replay).
+class _SlotChip extends StatelessWidget {
+  const _SlotChip({required this.puzzle, required this.done, required this.onTap});
+  final Puzzle puzzle;
+  final bool done;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final kind = puzzle.slotKind;
+    final icon = switch (kind) {
+      Slot.morning || Slot.sunday => Icons.wb_sunny_rounded,
+      Slot.evening => Icons.wb_twilight_rounded,
+      Slot.night => Icons.nightlight_round,
+    };
+    final label = kind == Slot.sunday ? 'Mega' : kind.label;
+    return Material(
+      color: done ? p.successSoft : p.sunken,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(done ? Icons.check_circle_rounded : icon, size: 20, color: done ? p.success : p.ink),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: done ? p.success : p.ink),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
