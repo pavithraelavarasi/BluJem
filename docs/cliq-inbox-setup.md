@@ -17,6 +17,14 @@ the next run):
 
     node tools/cliq_inbox.js
 
+It also runs by itself on weekdays at 10:00, 13:00, 16:00 and 19:00 (a launchd
+job, `~/Library/LaunchAgents/com.blujem.cliqinbox.plist`, log in
+`requests/cliq.log`) and shows a macOS notification when new messages were
+filed. Cliq cannot push channel messages, so this is polling, not instant. To
+look sooner, tell Claude "check cliq". To stop the schedule:
+
+    launchctl bootout gui/$(id -u)/com.blujem.cliqinbox
+
 ## One-time setup (you do this; never paste the values in chat)
 
 1. Zoho API console for India (api-console.zoho.in), signed in as an account
@@ -36,5 +44,6 @@ channel in `CLIQ_CHANNEL_NAME` is ever asked for.
 ## Who is allowed
 
 `CLIQ_INBOX_ALLOW` in `tools/.env.cliq` is a comma separated list of Cliq user
-ids. Leave it empty on the first run: nothing is kept and the script prints the
-people it saw in the channel with their ids. Then put yours and Rajendran's in.
+ids. `*` (the current setting) keeps everyone who posts in the channel. Empty keeps
+nothing and prints the people it saw with their ids, to pick from; list ids to
+keep only some people.

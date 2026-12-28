@@ -6,7 +6,9 @@
  * messages in requests/inbox.jsonl (one JSON object per line). Posts nothing.
  * See lib/cliq-inbox.js and docs/cliq-inbox-setup.md.
  *
- *   node tools/cliq_inbox.js
+ *   node tools/cliq_inbox.js            read and file
+ *   node tools/cliq_inbox.js --notify   the same, and show a macOS notification
+ *                                       when something new was filed
  *
  * Settings come from tools/.env.cliq (KEY=VALUE lines, gitignored) and the
  * environment. Safe to run as often as you like: what is already filed is
@@ -15,6 +17,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFile } = require('node:child_process');
 const inbox = require('./lib/cliq-inbox');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -72,6 +75,10 @@ async function main() {
 	if (latest) {
 		fs.mkdirSync(DIR, { recursive: true });
 		fs.writeFileSync(CURSOR, JSON.stringify({ seenUntil: Math.max(latest, readCursor()) }));
+	}
+	if (rows.length && process.argv.includes('--notify')) {
+		const n = rows.length;
+		execFile('osascript', ['-e', `display notification "${n} new message${n === 1 ? '' : 's'} in JP - BluJem. Say: check cliq" with title "BluJem Cliq"`], () => {});
 	}
 	console.log(`Filed ${rows.length} new message${rows.length === 1 ? '' : 's'} in requests/inbox.jsonl.`);
 	if (!inbox.allowed(env).size && seen.length) {

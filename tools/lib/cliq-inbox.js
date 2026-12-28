@@ -16,7 +16,8 @@
  *      a Zoho Self Client with ZohoCliq.Messages.READ and ZohoCliq.Channels.READ
  *  - CLIQ_CHANNEL_NAME: the channel, e.g. "JP - BluJem"
  *  - CLIQ_INBOX_ALLOW: Cliq user ids allowed to log requests, comma separated.
- *      Unset, nothing is kept (the run just lists who it saw, to pick from).
+ *      "*" keeps everyone who posts. Unset, nothing is kept (the run just
+ *      lists who it saw, to pick from).
  * Optional: CLIQ_API (default https://cliq.zoho.in), CLIQ_ACCOUNTS
  *  (default https://accounts.zoho.in), CLIQ_INBOX_START_HOURS (first look-back, 24).
  */
@@ -36,10 +37,12 @@ function splitKind(text) {
 	return m ? { kind: m[1].toLowerCase(), text: m[2].trim() } : { kind: '', text };
 }
 
-/** The allowed sender ids as a Set. */
+/** The allowed sender ids as a Set. "*" means everyone who posts in the channel. */
 function allowed(env = process.env) {
 	return new Set(String(env.CLIQ_INBOX_ALLOW || '').split(',').map((s) => s.trim()).filter(Boolean));
 }
+
+const everyone = (allow) => allow.has('*');
 
 /** Whether the Cliq reading settings are all there. */
 function configured(env = process.env) {
@@ -110,7 +113,7 @@ function interpret(messages, { allow, known = new Set() }) {
 		const id = String(m?.sender?.id ?? m?.sender?.senderID ?? '');
 		const name = String(m?.sender?.name ?? m?.sender?.senderName ?? '');
 		if (!id) continue;
-		if (!allow.has(id)) { seen.set(id, name); continue; }
+		if (!everyone(allow) && !allow.has(id)) { seen.set(id, name); continue; }
 		const mid = String(m.id || '');
 		if (mid && known.has(mid)) continue;
 		const { kind, text } = splitKind(messageText(m));

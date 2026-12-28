@@ -80,3 +80,9 @@ test('a Cliq error surfaces as an error, never a half result', async () => {
 	const bad = async () => ({ ok: false, status: 401, text: async () => '{}' });
 	await assert.rejects(() => inbox.fetchMessages({ ...env, CLIQ_CHANNEL_NAME: 'Other' }, bad, 0), /401/);
 });
+
+test('"*" keeps text from everyone who posts', () => {
+	const out = inbox.interpret([msg('a', '1', 'hello', 1), msg('b', '2', 'bug: x', 2)], { allow: inbox.allowed({ CLIQ_INBOX_ALLOW: '*' }) });
+	assert.deepEqual(out.rows.map((r) => r.MessageId), ['a', 'b']);
+	assert.deepEqual(out.seen, []);
+});
