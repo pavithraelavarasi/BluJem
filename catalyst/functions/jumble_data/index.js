@@ -18,6 +18,7 @@ const oldIds = require('./lib/old-ids');
 const { migrate } = require('./lib/migrate');
 const forwarding = require('./lib/forward');
 const cliq = require('./lib/cliq');
+const cliqInbox = require('./lib/cliq-inbox');
 const { place } = require('./lib/placement');
 const { adoptOldId } = oldIds;
 
@@ -412,6 +413,32 @@ async function saveDraft(app, body) {
 		message: `Saved as a draft for ${values.PublishDate} (${SLOTS[values.Slot].label}). An admin checks and publishes it on the upload page.`,
 		puzzleId: saved.PuzzleId || place.replace?.PuzzleId || ''
 	});
+}
+
+/**
+ * The Cliq channel inbox (lib/cliq-inbox.js): the BluJemChat bot posts a
+ * mentioned message here and it is kept in the Requests table. Its own key,
+ * CLIQ_INBOX_KEY, as header x-blujem-key; only CLIQ_INBOX_ALLOW senders count.
+ * Writes one row and nothing else.
+ */
+async function cliqInboxEndpoint(req, res) {
+	if (!keyMatches(req.headers['x-blujem-key'], process.env.CLIQ_INBOX_KEY)) {
+		return sendJson(res, 401, { error: 'Not allowed.' });
+	}
+	if (req.method !== 'POST') {
+		res.writeHead(405, { Allow: 'POST' });
+		return res.end();
+	}
+	const out = cliqInbox.interpret(await readBody(req));
+	if (out.ignore) return sendJson(res, 200, { text: out.ignore });
+	const app = catalyst.initialize(req, { scope: 'admin' });
+	const table = app.datastore().table('Requests');
+	if (out.row.MessageId) {
+		const seen = await zcql(app, `SELECT ROWID FROM Requests WHERE MessageId = '${quote(out.row.MessageId)}'`);
+		if (seen.length) return sendJson(res, 200, { text: 'Already logged. ✅' });
+	}
+	const saved = await table.insertRow(out.row);
+	return sendJson(res, 200, { text: cliqInbox.receipt(out.row, saved.ROWID) });
 }
 
 /**
@@ -1435,6 +1462,8 @@ module.exports = async (req, res) => {
 		if (/\/cron\/notify\/?$/.test(path)) return await timerNotify(req, res);
 		// The BluJem Custom GPT: its own key, drafts only.
 		if (req.method === 'POST' && /\/gpt\/puzzle\/?$/.test(path)) return await gptUpload(req, res);
+		// The team's Cliq channel inbox (BluJemChat bot): its own key, one row written.
+		if (/\/cliq-inbox\/?$/.test(path)) return await cliqInboxEndpoint(req, res);
 		// The MCP connector for ChatGPT: its own key, drafts only.
 		if (/\/mcp\/?$/.test(path)) return await mcpEndpoint(req, res, new URL(req.url, `https://${req.headers.host || 'localhost'}`));
 		// The copy to the Jambav org project (lib/migrate.js): its own key.
