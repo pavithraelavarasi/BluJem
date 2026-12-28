@@ -80,9 +80,10 @@ async function channelChatId(env, fetchImpl, token) {
 	if (chatIdCache.name === name && chatIdCache.id) return chatIdCache.id;
 	const json = await getJson(fetchImpl, `${api(env)}/api/v2/channels?name=${encodeURIComponent(name)}`,
 		{ headers: { Authorization: `Zoho-oauthtoken ${token}` } });
-	const want = name.toLowerCase();
-	const found = (json?.channels || []).find((c) =>
-		String(c.name || '').toLowerCase() === want || String(c.unique_name || '').toLowerCase() === want);
+	// Cliq names channels with a leading #: "#JP - BluJem".
+	const plain = (v) => String(v || '').trim().replace(/^#/, '').toLowerCase();
+	const want = plain(name);
+	const found = (json?.channels || []).find((c) => plain(c.name) === want || plain(c.unique_name) === want);
 	if (!found?.chat_id) throw new Error(`Channel "${name}" not found`);
 	chatIdCache = { name, id: found.chat_id };
 	return found.chat_id;

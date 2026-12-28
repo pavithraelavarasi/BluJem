@@ -64,7 +64,7 @@ test('fetchMessages: refreshes the token, finds the channel, reads its messages'
 		calls.push({ url: String(url), auth: init.headers?.Authorization, body: String(init.body || '') });
 		const json = (o) => ({ ok: true, status: 200, text: async () => JSON.stringify(o) });
 		if (String(url).includes('/oauth/v2/token')) return json({ access_token: 'tok' });
-		if (String(url).includes('/api/v2/channels?')) return json({ channels: [{ name: 'JP - BluJem', unique_name: 'jpblujem', chat_id: 'CT_1' }] });
+		if (String(url).includes('/api/v2/channels?')) return json({ channels: [{ name: '#JP - BluJem', unique_name: 'jpblujem', chat_id: 'CT_1' }] });
 		if (String(url).includes('/api/v2/chats/CT_1/messages')) return json({ data: [msg('m1', '111', 'hi', 9)] });
 		throw new Error(`unexpected ${url}`);
 	};
