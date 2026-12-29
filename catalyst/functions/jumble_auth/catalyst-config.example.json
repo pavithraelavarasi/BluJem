@@ -4,7 +4,12 @@
     "stack": "node20",
     "type": "advancedio",
     "env_variables": {
-      "JUMBLE_TOKEN_SECRET": ""
+      "JUMBLE_TOKEN_SECRET": "",
+      "SMTP_HOST": "",
+      "SMTP_PORT": "",
+      "SMTP_USER": "",
+      "SMTP_PASS": "",
+      "SMTP_FROM_NAME": ""
     }
   },
   "execution": {

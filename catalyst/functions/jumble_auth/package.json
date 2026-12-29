@@ -4,6 +4,7 @@
 	"main": "index.js",
 	"author": "pavithra.selvaraj+t0@zohotest.com",
 	"dependencies": {
+		"nodemailer": "^6.10.1",
 		"zcatalyst-sdk-node": "latest"
 	}
 }

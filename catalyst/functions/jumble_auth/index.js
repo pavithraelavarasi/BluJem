@@ -3,6 +3,7 @@
 const catalyst = require('zcatalyst-sdk-node');
 const { ID_VERSION, adoptOldId } = require('./lib/old-ids');
 const forwarding = require('./lib/forward');
+const mailer = require('./lib/mailer');
 const crypto = require('crypto');
 
 /**
@@ -439,21 +440,20 @@ async function forgotPassword(app, body, res) {
 		expires: Date.now() + RESET_CODE_MINUTES * 60 * 1000,
 		tries: 0
 	});
-	const mail = app.email().sendMail({
-		from_email: RESET_FROM(),
-		to_email: [email],
-		subject: `Your BluJem code: ${code}`,
-		html_mode: true,
-		content:
-			`<p>Hi${user.Name ? ` ${String(user.Name).replace(/[<>&]/g, '')}` : ''},</p>` +
-			`<p>Your code to set a new BluJem password is</p>` +
-			`<p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p>` +
-			`<p>It works for ${RESET_CODE_MINUTES} minutes. If you did not ask for it, ignore this email; ` +
-			`your password stays as it is.</p>`
+	const html =
+		`<p>Hi${user.Name ? ` ${String(user.Name).replace(/[<>&]/g, '')}` : ''},</p>` +
+		`<p>Your code to set a new BluJem password is</p>` +
+		`<p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p>` +
+		`<p>It works for ${RESET_CODE_MINUTES} minutes. If you did not ask for it, ignore this email; ` +
+		`your password stays as it is.</p>`;
+	const mail = mailer.sendMail({ to: email, subject: `Your BluJem code: ${code}`, html }, {
+		catalystSend: (m) => app.email().sendMail({
+			from_email: RESET_FROM(), to_email: [m.to], subject: m.subject, html_mode: true, content: m.html
+		})
 	});
 	try {
-		await mail;
-		console.log(`Reset code sent to account ${user.ROWID}`);
+		const via = await mail;
+		console.log(`Reset code sent to account ${user.ROWID} (${via})`);
 	} catch (error) {
 		// Not sent (the sender not yet verified in Catalyst Mail, say): forget the
 		// code so the next try is not held back by the one-a-minute rule.
