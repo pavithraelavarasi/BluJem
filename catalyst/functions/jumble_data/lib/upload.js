@@ -74,8 +74,8 @@ function cleanQuip(quip) {
 	return String(quip == null ? '' : quip).replace(/\s+/g, ' ').trim().slice(0, MAX_QUIP);
 }
 
-/** The longest write-up kept: roughly two long paragraphs. */
-const MAX_WRITEUP = 2000;
+/** The longest write-up kept: one short paragraph. */
+const MAX_WRITEUP = 500;
 
 /**
  * The admin's write-up for a puzzle, shown to players after solving: line

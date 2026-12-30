@@ -260,12 +260,9 @@ function uploadPage() {
 			<input id="final" autocomplete="off" spellcheck="false" style="text-transform:uppercase">
 			<label for="quip">Quip <span class="hint">— optional: a short funny line for the bottom of the picture players share, e.g. "Fore! Can you crack it?"</span></label>
 			<input id="quip" maxlength="80" autocomplete="off" autocapitalize="sentences">
-			<label for="writeup1">Write-up, paragraph 1 <span class="hint">— optional: players read it after solving. The scene, or a current-affairs or historic reference.</span></label>
-			<textarea id="writeup1" maxlength="1000" rows="5" spellcheck="true" autocapitalize="sentences" style="font-family:inherit;font-size:1rem;min-height:120px;line-height:1.5"></textarea>
-			<div class="hint" id="writeupCount1" style="text-align:right">0 / 1000</div>
-			<label for="writeup2">Write-up, paragraph 2 <span class="hint">— optional: a funny or philosophical note, the pun, or why the final answer fits.</span></label>
-			<textarea id="writeup2" maxlength="1000" rows="5" spellcheck="true" autocapitalize="sentences" style="font-family:inherit;font-size:1rem;min-height:120px;line-height:1.5"></textarea>
-			<div class="hint" id="writeupCount2" style="text-align:right">0 / 1000</div>
+			<label for="writeup">Write-up <span class="hint">— optional: one short paragraph players read after solving. The scene or a reference, a funny note, the pun, or why the final answer fits.</span></label>
+			<textarea id="writeup" maxlength="500" rows="5" spellcheck="true" autocapitalize="sentences" style="font-family:inherit;font-size:1rem;min-height:120px;line-height:1.5"></textarea>
+			<div class="hint" id="writeupCount" style="text-align:right">0 / 500</div>
 			<button class="primary" id="uploadBtn">Upload</button>
 		</div>
 		<div class="msg" id="uploadMsg"></div>
@@ -909,23 +906,18 @@ function uploadPage() {
 		} catch (e) { show($('sameMsg'), 'Could not compare the two pictures: ' + e.message, false); }
 	}
 
-	// The write-up is two paragraph boxes; the server gets them as one text,
-	// a blank line apart. Only one filled in is fine.
+	// The write-up: one box, up to 500 characters; the running length is shown under it.
 	function writeupCount() {
-		for (const n of ['1', '2']) $('writeupCount' + n).textContent = $('writeup' + n).value.length + ' / 1000';
+		$('writeupCount').textContent = $('writeup').value.length + ' / 500';
 	}
 	function getWriteup() {
-		return [$('writeup1').value.trim(), $('writeup2').value.trim()].filter(Boolean).join('\\n\\n');
+		return $('writeup').value.trim();
 	}
-	// A saved write-up: its first paragraph in box 1, any others in box 2.
 	function setWriteup(text) {
-		const parts = String(text || '').split(/\\n+/).map((s) => s.trim()).filter(Boolean);
-		$('writeup1').value = parts[0] || '';
-		$('writeup2').value = parts.slice(1).join('\\n\\n');
+		$('writeup').value = String(text || '');
 		writeupCount();
 	}
-	$('writeup1').addEventListener('input', writeupCount);
-	$('writeup2').addEventListener('input', writeupCount);
+	$('writeup').addEventListener('input', writeupCount);
 
 	// An empty form, ready for the next puzzle.
 	function clearForm() {
