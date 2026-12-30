@@ -30,19 +30,48 @@ const known = new Map();
 
 const quote = (value) => String(value).replace(/'/g, "''");
 
+/** The earlier ids in a Users.OldId, which lists several as "oldOrg|development". */
+const idsIn = (value) => String(value || '').split('|').map((v) => v.trim()).filter(Boolean);
+
+/** When the full OldId lists were last read, and how long to wait before reading them again. */
+let listsReadAt = 0;
+const LISTS_EVERY_MS = 60 * 1000;
+
+/**
+ * Every player's earlier ids, matched here in code. The query language's LIKE
+ * never matches in this data store, so a player whose OldId lists two ids
+ * cannot be found by asking it for "ends with |id".
+ */
+async function readOldIdLists(app, usersTable) {
+	for (let start = 0; ; start += 300) {
+		const page = (await app.zcql().executeZCQLQuery(
+			`SELECT ROWID, OldId FROM ${usersTable} WHERE OldId IS NOT NULL LIMIT ${start}, 300`
+		)).map((r) => r[usersTable]).filter(Boolean);
+		for (const row of page) for (const id of idsIn(row.OldId)) known.set(id, String(row.ROWID));
+		if (page.length < 300) return;
+	}
+}
+
 /** The new ROWID for an old one, or '' when no player has it. */
 async function newIdFor(app, oldId, usersTable = 'Users') {
 	const id = String(oldId || '').trim();
 	if (!id) return '';
 	if (known.has(id)) return known.get(id);
+	// A player with a single earlier id: one exact match.
 	const rows = await app.zcql().executeZCQLQuery(
-		// OldId may list several earlier ids, "oldOrg|development": any one finds the player.
-		`SELECT ROWID FROM ${usersTable} WHERE OldId = '${quote(id)}' OR OldId LIKE '${quote(id)}|%' OR OldId LIKE '%|${quote(id)}'`
+		`SELECT ROWID FROM ${usersTable} WHERE OldId = '${quote(id)}'`
 	);
 	const found = rows.map((r) => r[usersTable]).filter(Boolean)[0];
-	const value = found ? String(found.ROWID) : '';
-	if (value) known.set(id, value);
-	return value;
+	if (found) {
+		known.set(id, String(found.ROWID));
+		return known.get(id);
+	}
+	// Several earlier ids: read the lists, but not more than once a minute for ids nobody has.
+	if (Date.now() - listsReadAt >= LISTS_EVERY_MS) {
+		listsReadAt = Date.now();
+		await readOldIdLists(app, usersTable);
+	}
+	return known.get(id) || '';
 }
 
 /**
@@ -56,4 +85,4 @@ async function adoptOldId(app, caller, usersTable = 'Users') {
 	return id ? { ...caller, id, idv: ID_VERSION } : caller;
 }
 
-module.exports = { ID_VERSION, enabled, newIdFor, adoptOldId, _known: known };
+module.exports = { ID_VERSION, enabled, newIdFor, adoptOldId, _known: known, _reset: () => { known.clear(); listsReadAt = 0; } };

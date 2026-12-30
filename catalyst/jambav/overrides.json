@@ -1,49 +1,49 @@
 {
-  "_about": "Settings that differ in the Jambav org project (docs/MOVE_TO_JAMBAV.md). Merged over each function's catalyst-config.json by tools/deploy_jambav.sh. No secrets here: those stay in the gitignored catalyst-config.json files and are reused as they are.",
-  "project": {
-    "org": "60058535742",
-    "id": "24770000003716271",
-    "name": "BluJem",
-    "domainId": "50048489444",
-    "domain": "blujem-60058535742.development",
-    "envId": "24770000003716288"
-  },
-  "functions": {
-    "jumble_auth": {
-      "OLD_ID_LOOKUP": "true",
-      "FORWARD_TO": "off"
-    },
-    "jumble_data": {
-      "OLD_ID_LOOKUP": "true",
-      "PUZZLES_BUCKET": "blujem-jambav",
-      "FORWARD_TO": "off",
-      "MIGRATE_FROM": "off",
-      "MIGRATE_BUCKETS": "blujem:blujem-jambav,blujem-sources:blujem-jambav-sources",
-      "MIGRATE_SOURCE_BUCKETS": "blujem-jambav,blujem-jambav-sources"
-    },
-    "jumble_ai": {
-      "OLD_ID_LOOKUP": "true",
-      "LAYOUT_CACHE_SEGMENT_ID": "24770000003716289",
-      "LAYOUT_JOB_POOL": "LayoutPool",
-      "FORWARD_TO": "off"
-    },
-    "jumble_layout": {
-      "LAYOUT_CACHE_SEGMENT_ID": "24770000003716289"
-    },
-    "blujem_daily": {
-      "DAILY_BUCKET": "blujem-jambav",
-      "RELEASE_BUCKET": "blujem-jambav",
-      "BLUJEM_DAILY_BUCKET": "blujem-jambav-sources",
-      "DAILY_CACHE_SEGMENT_ID": "24770000003716289",
-      "DAILY_JOB_POOL": "LayoutPool",
-      "FORWARD_TO": "off"
-    },
-    "blujem_daily_job": {
-      "DAILY_BUCKET": "blujem-jambav",
-      "RELEASE_BUCKET": "blujem-jambav",
-      "BLUJEM_DAILY_BUCKET": "blujem-jambav-sources",
-      "DAILY_CACHE_SEGMENT_ID": "24770000003716289",
-      "DAILY_JOB_POOL": "LayoutPool"
-    }
-  }
+	"_about": "Settings that differ in the Jambav org project (docs/MOVE_TO_JAMBAV.md). Merged over each function's catalyst-config.json by tools/deploy_jambav.sh. No secrets here: those stay in the gitignored catalyst-config.json files and are reused as they are.",
+	"project": {
+		"org": "60058535742",
+		"id": "24770000003716271",
+		"name": "BluJem",
+		"domainId": "50048489444",
+		"domain": "blujem-60058535742.development",
+		"envId": "24770000003716288"
+	},
+	"functions": {
+		"jumble_auth": {
+			"OLD_ID_LOOKUP": "true",
+			"FORWARD_TO": "https://blujem-60058535742.catalystserverless.in"
+		},
+		"jumble_data": {
+			"OLD_ID_LOOKUP": "true",
+			"PUZZLES_BUCKET": "blujem-jambav",
+			"FORWARD_TO": "https://blujem-60058535742.catalystserverless.in",
+			"MIGRATE_FROM": "off",
+			"MIGRATE_BUCKETS": "blujem:blujem-jambav,blujem-sources:blujem-jambav-sources",
+			"MIGRATE_SOURCE_BUCKETS": "blujem-jambav,blujem-jambav-sources"
+		},
+		"jumble_ai": {
+			"OLD_ID_LOOKUP": "true",
+			"LAYOUT_CACHE_SEGMENT_ID": "24770000003716289",
+			"LAYOUT_JOB_POOL": "LayoutPool",
+			"FORWARD_TO": "https://blujem-60058535742.catalystserverless.in"
+		},
+		"jumble_layout": {
+			"LAYOUT_CACHE_SEGMENT_ID": "24770000003716289"
+		},
+		"blujem_daily": {
+			"DAILY_BUCKET": "blujem-jambav",
+			"RELEASE_BUCKET": "blujem-jambav",
+			"BLUJEM_DAILY_BUCKET": "blujem-jambav-sources",
+			"DAILY_CACHE_SEGMENT_ID": "24770000003716289",
+			"DAILY_JOB_POOL": "LayoutPool",
+			"FORWARD_TO": "https://blujem-60058535742.catalystserverless.in"
+		},
+		"blujem_daily_job": {
+			"DAILY_BUCKET": "blujem-jambav",
+			"RELEASE_BUCKET": "blujem-jambav",
+			"BLUJEM_DAILY_BUCKET": "blujem-jambav-sources",
+			"DAILY_CACHE_SEGMENT_ID": "24770000003716289",
+			"DAILY_JOB_POOL": "LayoutPool"
+		}
+	}
 }
