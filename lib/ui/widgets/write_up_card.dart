@@ -1,0 +1,56 @@
+import 'package:flutter/material.dart';
+
+import '../theme.dart';
+
+/// The short write-up that goes with a puzzle: the scene, a note or
+/// reference, the pun, or why the final answer fits. The admin types it as
+/// one or two short paragraphs; it is shown after the puzzle is solved.
+///
+/// Empty text draws nothing. Blank lines or single line breaks both start a
+/// new paragraph, so it reads well however it was typed.
+class WriteUpCard extends StatelessWidget {
+  const WriteUpCard({super.key, required this.text, this.title = 'About this puzzle'});
+
+  final String text;
+  final String title;
+
+  /// [text] split into trimmed, non-empty paragraphs.
+  static List<String> paragraphs(String text) =>
+      text.split(RegExp(r'\r?\n')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = paragraphs(text);
+    if (parts.isEmpty) return const SizedBox.shrink();
+    final p = context.palette;
+    final t = Theme.of(context).textTheme;
+    return Container(
+      key: const ValueKey('write-up'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      decoration: BoxDecoration(
+        color: p.sunken,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.accent.withValues(alpha: 0.35), width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_stories_rounded, size: 20, color: p.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (var i = 0; i < parts.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            SelectableText(parts[i], style: TextStyle(color: p.inkSoft, fontSize: 15, height: 1.5)),
+          ],
+        ],
+      ),
+    );
+  }
+}

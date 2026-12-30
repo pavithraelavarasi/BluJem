@@ -17,6 +17,7 @@ import 'guide.dart';
 import 'juice.dart';
 import 'share_win_button.dart';
 import 'tile_row.dart';
+import 'write_up_card.dart';
 
 /// The countdown, or "Time's up" with a way to start over.
 class ClockChip extends StatelessWidget {
@@ -832,19 +833,12 @@ class _CompletionBody extends StatelessWidget {
                 maxTile: 40,
               ),
             ),
-            if (puzzle.finalExplanation.isNotEmpty) ...[
+            if (puzzle.finalExplanation.trim().isNotEmpty) ...[
               const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: p.sunken, borderRadius: BorderRadius.circular(14)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Why it works', style: t.titleSmall),
-                    const SizedBox(height: 4),
-                    Text(puzzle.finalExplanation, style: TextStyle(color: p.inkSoft, height: 1.4)),
-                  ],
-                ),
+              PopIn(
+                key: const ValueKey('write-up-pop'),
+                delay: const Duration(milliseconds: 250),
+                child: WriteUpCard(text: puzzle.finalExplanation),
               ),
             ],
             const SizedBox(height: 16),

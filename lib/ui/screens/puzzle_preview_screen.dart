@@ -7,6 +7,7 @@ import '../../game/puzzle_page.dart';
 import '../../models/puzzle.dart';
 import '../theme.dart';
 import '../widgets/sheet_views.dart';
+import '../widgets/write_up_card.dart';
 
 /// Admins only: a published (or unpublished) puzzle as players get it, with
 /// every answer beside it. Only for looking: nothing here is played or scored.
@@ -51,10 +52,9 @@ class PuzzlePreviewScreen extends StatelessWidget {
               Text('Clue', style: t.titleMedium),
               Text(puzzle.finalClue),
             ],
-            if (puzzle.finalExplanation.isNotEmpty) ...[
+            if (puzzle.finalExplanation.trim().isNotEmpty) ...[
               const SizedBox(height: 12),
-              Text('Why', style: t.titleMedium),
-              Text(puzzle.finalExplanation, style: TextStyle(color: p.inkSoft)),
+              WriteUpCard(text: puzzle.finalExplanation),
             ],
             const SizedBox(height: 12),
             Text(
