@@ -116,3 +116,31 @@ test('bad versions and checksums are refused', async () => {
 	const res = await call(handler, 'app-publish', { versionCode: 16, versionName: '1.15', sha256: 'abc', size: 3 }, admin);
 	assert.equal(res.body.error.code, 'BAD_CHECKSUM');
 });
+
+test('the admin channel is published and offered apart from everyone\'s', async () => {
+	const { handler, catalyst } = setup();
+	const admin = tokenFor('admin');
+	const base = { versionCode: 49, versionName: '1.48', channel: 'admin' };
+
+	const up = await call(handler, 'app-upload-url', base, admin);
+	assert.equal(up.status, 200);
+	assert.equal(up.body.key, 'releases/android/admin/BluJem-1.48.apk');
+	catalyst.objects.set(up.body.key, APK);
+	const pub = await call(handler, 'app-publish', { ...base, sha256: SHA, size: APK.length, notes: 'Upcoming tab' }, admin);
+	assert.equal(pub.status, 200);
+	assert.equal(pub.body.channel, 'admin');
+
+	// The admin channel offers it ...
+	const asAdmin = await call(handler, 'app-latest', { channel: 'admin' });
+	assert.equal(asAdmin.body.versionCode, 49);
+	assert.match(asAdmin.body.apkUrl, /admin\/BluJem-1\.48\.apk\?action=GET/);
+	// ... and everyone's channel, and the download page, still have nothing.
+	assert.deepEqual((await call(handler, 'app-latest')).body, { versionCode: 0 });
+	assert.equal((await download(handler)).headers.Location, 'download');
+
+	// A public release is numbered on its own: 40 is fine though the admin channel is at 49.
+	const open = { versionCode: 40, versionName: '1.40' };
+	const openUp = await call(handler, 'app-upload-url', open, admin);
+	assert.equal(openUp.status, 200);
+	assert.equal(openUp.body.key, 'releases/android/BluJem-1.40.apk');
+});

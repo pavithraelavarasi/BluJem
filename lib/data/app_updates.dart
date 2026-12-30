@@ -66,24 +66,39 @@ class AppUpdates {
   bool get supported => !kIsWeb && Platform.isAndroid && !storeBuild;
 
   /// A newer published version than this one, or null (none, or no connection).
-  Future<AppRelease?> newer() async {
+  /// An [admin]'s app also looks at the admin channel, updates offered to admin
+  /// accounts only, and takes the higher of the two.
+  Future<AppRelease?> newer({bool admin = false}) async {
     if (!supported) return null;
     try {
       final installed = int.tryParse((await PackageInfo.fromPlatform()).buildNumber) ?? 0;
-      final response = await _http
-          .post(
-            Uri.parse('${baseUrl.replaceAll(RegExp(r'/+$'), '')}/server/blujem_daily/execute/app-latest'),
-            headers: {'Content-Type': 'application/json'},
-            body: '{}',
-          )
-          .timeout(const Duration(seconds: 20));
-      if (response.statusCode != 200) return null;
-      final release = AppRelease.tryParse(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
-      return release != null && release.versionCode > installed ? release : null;
+      return pickUpdate([await _latest(), if (admin) await _latest(channel: 'admin')], installed);
     } catch (e) {
       debugPrint('Could not check for an update: $e');
       return null;
     }
+  }
+
+  /// The highest of the [offered] releases that is newer than [installed], or null.
+  @visibleForTesting
+  static AppRelease? pickUpdate(Iterable<AppRelease?> offered, int installed) {
+    final found = offered.whereType<AppRelease>();
+    if (found.isEmpty) return null;
+    final best = found.reduce((a, b) => a.versionCode >= b.versionCode ? a : b);
+    return best.versionCode > installed ? best : null;
+  }
+
+  /// What the server offers on [channel] ('' is everyone's), or null.
+  Future<AppRelease?> _latest({String channel = ''}) async {
+    final response = await _http
+        .post(
+          Uri.parse('${baseUrl.replaceAll(RegExp(r'/+$'), '')}/server/blujem_daily/execute/app-latest'),
+          headers: {'Content-Type': 'application/json'},
+          body: channel.isEmpty ? '{}' : jsonEncode({'channel': channel}),
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) return null;
+    return AppRelease.tryParse(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
   }
 
   /// Downloads [release], reporting progress from 0 to 1, and gives the file

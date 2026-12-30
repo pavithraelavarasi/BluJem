@@ -4,6 +4,7 @@
 # ("BluJem x is here" → Update), with no store and no reinstall.
 #
 #   tools/publish_update.sh "What's new, in one line"
+#   CHANNEL=admin tools/publish_update.sh "…"   offers it to admin accounts only
 #
 # What it does:
 #   1. raises the version in pubspec.yaml (1.21.0+22 → 1.22.0+23)
@@ -22,6 +23,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 NOTES="${1:-}"
+# CHANNEL=admin: the update goes on the admin channel, offered only to admin
+# accounts' apps; everyone else is not told about it.
+CHANNEL="${CHANNEL:-}"
 # The server whose installed copies should be offered the update. Copies up to
 # 1.26.0 still ask the old DailyJumble server; 1.27.0 and later ask BluJem's.
 # BluJem now lives in the Jambav org project (docs/MOVE_TO_JAMBAV.md): copies up
@@ -71,7 +75,7 @@ TOKEN=$(curl -sf -X POST "$BASE/jumble_auth/execute/login" -H 'Content-Type: app
 
 echo "Uploading $(basename "$APK") ($((SIZE / 1024 / 1024)) MB)…"
 UP=$(curl -s -X POST "$BASE/blujem_daily/execute/app-upload-url" -H "x-jumble-token: $TOKEN" \
-    -H 'Content-Type: application/json' -d "{\"versionCode\":$CODE,\"versionName\":\"$NAME\"}")
+    -H 'Content-Type: application/json' -d "{\"versionCode\":$CODE,\"versionName\":\"$NAME\",\"channel\":\"$CHANNEL\"}")
 URL=$(echo "$UP" | json '.get("uploadUrl","")')
 [ -n "$URL" ] || { echo "No upload link: $UP"; exit 1; }
 # Stratus refuses a signed upload sent without a Content-Type.
@@ -79,10 +83,17 @@ HTTP=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -T "$APK" \
     -H 'Content-Type: application/vnd.android.package-archive' -H 'overwrite: true' "$URL")
 [ "$HTTP" = "200" ] || { echo "Upload failed (HTTP $HTTP)."; exit 1; }
 
-BODY=$(python3 -c 'import json,sys; print(json.dumps({"versionCode": int(sys.argv[1]), "versionName": sys.argv[2], "sha256": sys.argv[3], "size": int(sys.argv[4]), "notes": sys.argv[5]}))' \
-    "$CODE" "$NAME" "$SHA" "$SIZE" "$NOTES")
+BODY=$(python3 -c 'import json,sys; print(json.dumps({"versionCode": int(sys.argv[1]), "versionName": sys.argv[2], "sha256": sys.argv[3], "size": int(sys.argv[4]), "notes": sys.argv[5], "channel": sys.argv[6]}))' \
+    "$CODE" "$NAME" "$SHA" "$SIZE" "$NOTES" "$CHANNEL")
 PUB=$(curl -s -X POST "$BASE/blujem_daily/execute/app-publish" -H "x-jumble-token: $TOKEN" -H 'Content-Type: application/json' -d "$BODY")
 [ "$(echo "$PUB" | json '.get("status","")')" = "success" ] || { echo "Publish failed: $PUB"; exit 1; }
+
+if [ "$CHANNEL" = "admin" ]; then
+    cp "$APK" "$SHARE_DIR/BluJem-$NAME-admin.apk"
+    echo "Published BluJem $NAME (versionCode $CODE) on the ADMIN channel."
+    echo "Only admin accounts' apps offer it the next time they are opened. A copy: $SHARE_DIR/BluJem-$NAME-admin.apk"
+    exit 0
+fi
 
 mkdir -p "$SHARE_DIR/oldversions"
 for old in "$SHARE_DIR"/BluJem-*.apk; do [ -e "$old" ] && mv "$old" "$SHARE_DIR/oldversions/"; done

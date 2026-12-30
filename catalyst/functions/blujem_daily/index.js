@@ -271,7 +271,11 @@ function createHandler(deps = realDeps) {
 			if (req.method !== 'POST') return sendJson(res, 405, { error: 'Use POST.' });
 
 			// Every copy of the app asks this on start, signed in or not.
-			if (route === 'app-latest') return await appRelease(res, () => release.latest(deps.catalyst(req)));
+			if (route === 'app-latest') {
+				// {"channel":"admin"} asks for the admin-only channel (an admin's app does).
+				const asked = await readBody(req).catch(() => ({}));
+				return await appRelease(res, () => release.latest(deps.catalyst(req), asked));
+			}
 
 			// Storing a source image may also come from a server holding the ingest key.
 			if (route === 'store-daily-puzzle' && hasIngestKey(req)) {

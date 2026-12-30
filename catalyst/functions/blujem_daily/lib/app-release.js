@@ -18,6 +18,14 @@
 const DEFAULT_BUCKET = 'blujem';
 const PREFIX = 'releases/android';
 const LATEST = `${PREFIX}/latest.json`;
+/** Updates for admin accounts only: published and offered apart from everyone's. */
+const ADMIN_PREFIX = `${PREFIX}/admin`;
+const ADMIN_LATEST = `${ADMIN_PREFIX}/latest.json`;
+
+/** 'admin' is the one other channel; anything else is everyone's. */
+const channelOf = (body) => (body && String(body.channel || '').trim().toLowerCase() === 'admin' ? 'admin' : 'all');
+const prefixOf = (channel) => (channel === 'admin' ? ADMIN_PREFIX : PREFIX);
+const latestKeyOf = (channel) => (channel === 'admin' ? ADMIN_LATEST : LATEST);
 /** Long enough to download 40 MB on a slow line; short enough not to be passed around. */
 const DOWNLOAD_LINK_SECONDS = 3600;
 const UPLOAD_LINK_SECONDS = 900;
@@ -42,16 +50,16 @@ function checkVersion(body) {
 	if (!/^\d+(\.\d+){0,3}$/.test(versionName)) {
 		throw new ReleaseError('BAD_VERSION', 'versionName must look like 1.15.', 400);
 	}
-	return { versionCode, versionName, key: `${PREFIX}/BluJem-${versionName}.apk` };
+	return { versionCode, versionName, key: `${prefixOf(channelOf(body))}/BluJem-${versionName}.apk` };
 }
 
 /** A signed link's URL, whatever the SDK names the field. */
 const linkOf = (res) => (res && (res.signature || res.url || res.signed_url)) || null;
 
-async function readLatest(app) {
+async function readLatest(app, channel = 'all') {
 	try {
 		const chunks = [];
-		for await (const chunk of await bucket(app).getObject(LATEST)) chunks.push(Buffer.from(chunk));
+		for await (const chunk of await bucket(app).getObject(latestKeyOf(channel))) chunks.push(Buffer.from(chunk));
 		return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 	} catch (e) {
 		return null;
@@ -59,8 +67,8 @@ async function readLatest(app) {
 }
 
 /** The newest published release, with a link to download it; versionCode 0 when there is none. */
-async function latest(app) {
-	const release = await readLatest(app);
+async function latest(app, body) {
+	const release = await readLatest(app, channelOf(body));
 	if (!release) return { versionCode: 0 };
 	const link = await bucket(app).generatePreSignedUrl(release.key, 'GET', { expiryIn: String(DOWNLOAD_LINK_SECONDS) });
 	const apkUrl = linkOf(link);
@@ -79,7 +87,7 @@ async function latest(app) {
 /** A link to PUT the APK for a new version to. */
 async function uploadUrl(app, body) {
 	const { versionCode, versionName, key } = checkVersion(body);
-	const current = await readLatest(app);
+	const current = await readLatest(app, channelOf(body));
 	if (current && versionCode <= current.versionCode) {
 		throw new ReleaseError('NOT_NEWER', `versionCode must be above the published ${current.versionCode}.`, 409);
 	}
@@ -89,7 +97,7 @@ async function uploadUrl(app, body) {
 	return { key, uploadUrl, expiresInSeconds: UPLOAD_LINK_SECONDS };
 }
 
-/** Offers the uploaded APK to every app: writes latest.json. */
+/** Offers the uploaded APK: to every app, or on the admin channel to admin accounts only. Writes latest.json. */
 async function publish(app, body, publishedBy) {
 	const { versionCode, versionName, key } = checkVersion(body);
 	const sha256 = String(body.sha256 || '').toLowerCase();
@@ -97,7 +105,8 @@ async function publish(app, body, publishedBy) {
 	if (!/^[0-9a-f]{64}$/.test(sha256)) throw new ReleaseError('BAD_CHECKSUM', 'sha256 must be 64 hex digits.', 400);
 	if (!Number.isInteger(size) || size < 1) throw new ReleaseError('BAD_SIZE', 'size must be the APK size in bytes.', 400);
 
-	const current = await readLatest(app);
+	const channel = channelOf(body);
+	const current = await readLatest(app, channel);
 	if (current && versionCode <= current.versionCode) {
 		throw new ReleaseError('NOT_NEWER', `versionCode must be above the published ${current.versionCode}.`, 409);
 	}
@@ -122,14 +131,15 @@ async function publish(app, body, publishedBy) {
 		size,
 		key,
 		publishedAt: new Date().toISOString(),
-		publishedBy
+		publishedBy,
+		channel
 	};
 	const { Readable } = require('stream');
-	await bucket(app).putObject(LATEST, Readable.from([Buffer.from(JSON.stringify(release, null, 2))]), {
+	await bucket(app).putObject(latestKeyOf(channel), Readable.from([Buffer.from(JSON.stringify(release, null, 2))]), {
 		overwrite: true,
 		contentType: 'application/json'
 	});
 	return { status: 'success', ...release };
 }
 
-module.exports = { latest, uploadUrl, publish, checkVersion, ReleaseError, LATEST, PREFIX };
+module.exports = { latest, uploadUrl, publish, checkVersion, ReleaseError, LATEST, PREFIX, ADMIN_LATEST, ADMIN_PREFIX };

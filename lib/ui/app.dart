@@ -75,6 +75,12 @@ class _Shell extends StatefulWidget {
 
 class _ShellState extends State<_Shell> {
   int _tab = 0;
+
+  /// An update was offered this launch; no second one is.
+  bool _offered = false;
+
+  /// An admin account's app has looked at the admin update channel this launch.
+  bool _adminChecked = false;
   final _leaderboard = GlobalKey<LeaderboardScreenState>();
 
   static const _destinations = [
@@ -101,11 +107,13 @@ class _ShellState extends State<_Shell> {
   }
 
   /// Offers a newer published version, once per launch.
-  Future<void> _checkForUpdate() async {
+  Future<void> _checkForUpdate({bool admin = false}) async {
     if (storeBuild || (!kIsWeb && Platform.isIOS)) return _checkStoreForUpdate();
+    if (_offered) return;
     final updates = context.read<AppUpdates>();
-    final release = await updates.newer();
-    if (release == null || !mounted) return;
+    final release = await updates.newer(admin: admin);
+    if (release == null || !mounted || _offered) return;
+    _offered = true;
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -147,6 +155,14 @@ class _ShellState extends State<_Shell> {
     // to bring it back for admins); puzzles are uploaded from the admin web page.
     final admin = _showUpload && context.select<AuthRepository, bool>((a) => a.account?.isAdmin ?? false);
     final upcoming = context.select<AuthRepository, bool>((a) => a.account?.isAdmin ?? false);
+    if (upcoming && !_adminChecked) {
+      // The account arrives after the app starts: now that it is known to be an
+      // admin's, look for updates offered to admins too.
+      _adminChecked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_checkForUpdate(admin: true));
+      });
+    }
     final pages = [
       HomeScreen(
         onPlayToday: _play,
