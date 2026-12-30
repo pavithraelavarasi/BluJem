@@ -19,6 +19,7 @@ import 'screens/home_screen.dart';
 import 'screens/leaderboard_screen.dart';
 import 'screens/play_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/upcoming_screen.dart';
 import 'theme.dart';
 import 'widgets/candy.dart';
 import 'widgets/game_nav.dart';
@@ -86,6 +87,9 @@ class _ShellState extends State<_Shell> {
   static const _showUpload = false;
   static const _admin = (Icons.upload_outlined, Icons.upload_rounded, 'Upload');
 
+  /// Admin accounts only: puzzles whose day has not come, to play as a test.
+  static const _upcoming = (Icons.event_note_outlined, Icons.event_note_rounded, 'Upcoming');
+
   @override
   void initState() {
     super.initState();
@@ -142,6 +146,7 @@ class _ShellState extends State<_Shell> {
     // The Upload tab is switched off for now (set [_showUpload] back to true
     // to bring it back for admins); puzzles are uploaded from the admin web page.
     final admin = _showUpload && context.select<AuthRepository, bool>((a) => a.account?.isAdmin ?? false);
+    final upcoming = context.select<AuthRepository, bool>((a) => a.account?.isAdmin ?? false);
     final pages = [
       HomeScreen(
         onPlayToday: _play,
@@ -152,8 +157,9 @@ class _ShellState extends State<_Shell> {
       HistoryScreen(onOpen: (p) => _play(puzzle: p)),
       LeaderboardScreen(key: _leaderboard),
       if (admin) const AdminScreen(),
+      if (upcoming) UpcomingScreen(onOpen: (p) => _play(puzzle: p)),
     ];
-    final destinations = [..._destinations, if (admin) _admin];
+    final destinations = [..._destinations, if (admin) _admin, if (upcoming) _upcoming];
     final body = CandyBackdrop(
       child: IndexedStack(index: _tab.clamp(0, pages.length - 1), children: pages),
     );
