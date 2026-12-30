@@ -958,8 +958,10 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
           selected: _swapFrom,
           answerText: puzzle.finalShapeText,
           lineBreaks: puzzle.finalLineBreaks,
-          maxTile: 52,
-          heightFactor: 1.25,
+          // Smaller tiles while the write-up shows beneath, so it has room for
+          // at least four lines even when the answer wraps onto two rows.
+          maxTile: _showWriteUp ? 38 : 52,
+          heightFactor: _showWriteUp ? 1.1 : 1.25,
           semanticLabel: board.finalRow.solved
               ? 'Final answer, solved'
               : 'Final answer${active == finalRowId ? ', active' : ''}',

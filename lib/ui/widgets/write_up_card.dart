@@ -40,7 +40,7 @@ class WriteUpCard extends StatelessWidget {
     );
     return Container(
       key: const ValueKey('write-up'),
-      padding: EdgeInsets.fromLTRB(16, scrollable ? 10 : 14, 16, scrollable ? 10 : 16),
+      padding: EdgeInsets.fromLTRB(16, scrollable ? 8 : 14, 16, scrollable ? 8 : 16),
       decoration: BoxDecoration(
         color: p.sunken,
         borderRadius: BorderRadius.circular(16),
