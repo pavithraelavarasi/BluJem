@@ -1,7 +1,9 @@
 #!/bin/bash
-# Publishes a new Android version of BluJem: every installed copy — and the
-# old Daily Jumble app it replaces — offers it the next time it is opened
-# ("BluJem x is here" → Update), with no store and no reinstall.
+# Publishes a new Android version of BluJem: every installed copy offers it the
+# next time it is opened ("BluJem x is here" → Update), with no store.
+# NOTE: since the move to com.jambav.blujem this APK has a NEW app id, so it does
+# not replace an older com.dailyjumble.app copy: Android installs it next to it,
+# and the old one can then be deleted (sign in again; progress is on the account).
 #
 #   tools/publish_update.sh "What's new, in one line"
 #   CHANNEL=admin tools/publish_update.sh "…"   offers it to admin accounts only
