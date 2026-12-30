@@ -11,10 +11,13 @@ import '../theme.dart';
 /// Empty text draws nothing. Blank lines or single line breaks both start a
 /// new paragraph, so it reads well however it was typed.
 class WriteUpCard extends StatelessWidget {
-  const WriteUpCard({super.key, required this.text, this.title = 'About this puzzle'});
+  const WriteUpCard({super.key, required this.text, this.title = 'About this puzzle', this.scrollable = false});
 
   final String text;
   final String title;
+
+  /// Fill the space it is given, with no title and the text scrolling.
+  final bool scrollable;
 
   /// [text] split into trimmed, non-empty paragraphs.
   static List<String> paragraphs(String text) =>
@@ -26,9 +29,18 @@ class WriteUpCard extends StatelessWidget {
     if (parts.isEmpty) return const SizedBox.shrink();
     final p = context.palette;
     final t = Theme.of(context).textTheme;
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < parts.length; i++) ...[
+          if (i > 0) const SizedBox(height: 10),
+          SelectableText(parts[i], style: TextStyle(color: p.inkSoft, fontSize: 15, height: 1.5)),
+        ],
+      ],
+    );
     return Container(
       key: const ValueKey('write-up'),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      padding: EdgeInsets.fromLTRB(16, scrollable ? 10 : 14, 16, scrollable ? 10 : 16),
       decoration: BoxDecoration(
         color: p.sunken,
         borderRadius: BorderRadius.circular(16),
@@ -36,21 +48,26 @@ class WriteUpCard extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: scrollable ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Icon(Icons.auto_stories_rounded, size: 20, color: p.accent),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          for (var i = 0; i < parts.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
-            SelectableText(parts[i], style: TextStyle(color: p.inkSoft, fontSize: 15, height: 1.5)),
+          if (!scrollable) ...[
+            Row(
+              children: [
+                Icon(Icons.auto_stories_rounded, size: 20, color: p.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
           ],
+          if (scrollable)
+            Expanded(
+              child: Scrollbar(child: SingleChildScrollView(child: body)),
+            )
+          else
+            body,
         ],
       ),
     );

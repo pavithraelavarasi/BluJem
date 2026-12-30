@@ -16,7 +16,6 @@ import '../../game/game_controller.dart';
 import '../feedback.dart';
 import '../share_card.dart';
 import '../theme.dart';
-import '../widgets/write_up_card.dart';
 import '../tokens.dart';
 import '../widgets/celebration.dart';
 import '../widgets/juice.dart';
@@ -25,6 +24,7 @@ import '../widgets/candy.dart';
 import '../widgets/gem_art.dart';
 import '../widgets/sheet_views.dart';
 import '../widgets/tile_row.dart';
+import '../widgets/write_up_card.dart';
 
 /// Playing one puzzle on one page: the cartoon big on top, the words one at a
 /// time below it (each slides in from the right once the one before is solved,
@@ -281,23 +281,6 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   }
 
   bool get _isFinalReady => game.started && !game.completed && game.board.allWordsSolved;
-
-  /// The write-up in a sheet over the lower part of the screen; the cartoon
-  /// stays full size and in view above it.
-  void _showWriteUp() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-          child: WriteUpCard(text: game.puzzle.finalExplanation),
-        ),
-      ),
-    );
-  }
 
   void _showResults() {
     if (!mounted) return;
@@ -685,15 +668,16 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
               // the four are solved, then the whole cartoon with its riddle.
               Expanded(child: _picture(context)),
               const SizedBox(height: 6),
-              _wordDots(context),
-              const SizedBox(height: 4),
+              // Once solved, a puzzle with a write-up gives the diamonds' row to
+              // the text, so the cartoon above keeps its size.
+              if (!_showWriteUp) ...[_wordDots(context), const SizedBox(height: 4)],
               // One word at a time. The next slides in from the right once a
               // word is solved; swipe either way to visit any. The final answer
               // is a fifth page that appears only once all four words are solved.
               AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOut,
-                height: board.allWordsSolved || _wordPage >= board.words.length ? 184 : 108,
+                height: _showWriteUp ? 232 : (board.allWordsSolved || _wordPage >= board.words.length ? 184 : 108),
                 child: PageView.builder(
                   controller: _wordPager,
                   // A dragged letter floats above the finger, over the page edge.
@@ -716,11 +700,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                   ),
                 ),
               const SizedBox(height: 8),
-              _ActionBar(
-                game: game,
-                onResults: _showResults,
-                onWriteUp: WriteUpCard.paragraphs(game.puzzle.finalExplanation).isEmpty ? null : _showWriteUp,
-              ),
+              _ActionBar(game: game, onResults: _showResults),
             ],
           ),
         ),
@@ -949,11 +929,15 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   }
 
   /// The final answer, the last page: the circled letters, swapped into place.
+  /// Solved, and the admin wrote something about it: the write-up shows on
+  /// the final page, in the room under the answer.
+  bool get _showWriteUp => game.completed && WriteUpCard.paragraphs(game.puzzle.finalExplanation).isNotEmpty;
+
   Widget _finalPage(BuildContext context, int? active) {
     final p = context.palette;
     final board = game.board;
     final puzzle = game.puzzle;
-    return Align(
+    final card = Align(
       alignment: Alignment.topCenter,
       child: _FinalCard(
         ready: _finalReady,
@@ -990,6 +974,19 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
           onLongPress: (a, b) => _lockLetter(finalRowId, a, b),
         ),
       ),
+    );
+    if (!_showWriteUp) return card;
+    return Column(
+      children: [
+        card,
+        const SizedBox(height: 8),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: WriteUpCard(text: puzzle.finalExplanation, scrollable: true),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1419,41 +1416,21 @@ class _FinalCardState extends State<_FinalCard> with SingleTickerProviderStateMi
 /// letter is taken back by tapping it. Once the puzzle is done, the way back
 /// to the results.
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({required this.game, required this.onResults, this.onWriteUp});
+  const _ActionBar({required this.game, required this.onResults});
   final GameController game;
   final VoidCallback onResults;
-
-  /// Opens the write-up; null when the puzzle has none.
-  final VoidCallback? onWriteUp;
 
   @override
   Widget build(BuildContext context) {
     if (!game.completed) return const SizedBox.shrink();
-    final results = FilledButton.icon(
-      onPressed: onResults,
-      icon: const Icon(Icons.emoji_events_rounded),
-      label: const Text('See results'),
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: onWriteUp == null
-          ? results
-          : Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('about-puzzle-button'),
-                    onPressed: onWriteUp,
-                    icon: const Icon(Icons.auto_stories_rounded),
-                    label: const FittedBox(fit: BoxFit.scaleDown, child: Text('About this puzzle')),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(child: results),
-              ],
-            ),
+      child: FilledButton.icon(
+        onPressed: onResults,
+        icon: const Icon(Icons.emoji_events_rounded),
+        label: const Text('See results'),
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+      ),
     );
   }
 }
