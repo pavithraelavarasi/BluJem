@@ -16,6 +16,7 @@ import '../../game/game_controller.dart';
 import '../feedback.dart';
 import '../share_card.dart';
 import '../theme.dart';
+import '../widgets/write_up_card.dart';
 import '../tokens.dart';
 import '../widgets/celebration.dart';
 import '../widgets/juice.dart';
@@ -280,6 +281,23 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   }
 
   bool get _isFinalReady => game.started && !game.completed && game.board.allWordsSolved;
+
+  /// The write-up in a sheet over the lower part of the screen; the cartoon
+  /// stays full size and in view above it.
+  void _showWriteUp() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          child: WriteUpCard(text: game.puzzle.finalExplanation),
+        ),
+      ),
+    );
+  }
 
   void _showResults() {
     if (!mounted) return;
@@ -698,7 +716,11 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                   ),
                 ),
               const SizedBox(height: 8),
-              _ActionBar(game: game, onResults: _showResults),
+              _ActionBar(
+                game: game,
+                onResults: _showResults,
+                onWriteUp: WriteUpCard.paragraphs(game.puzzle.finalExplanation).isEmpty ? null : _showWriteUp,
+              ),
             ],
           ),
         ),
@@ -1397,21 +1419,41 @@ class _FinalCardState extends State<_FinalCard> with SingleTickerProviderStateMi
 /// letter is taken back by tapping it. Once the puzzle is done, the way back
 /// to the results.
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({required this.game, required this.onResults});
+  const _ActionBar({required this.game, required this.onResults, this.onWriteUp});
   final GameController game;
   final VoidCallback onResults;
+
+  /// Opens the write-up; null when the puzzle has none.
+  final VoidCallback? onWriteUp;
 
   @override
   Widget build(BuildContext context) {
     if (!game.completed) return const SizedBox.shrink();
+    final results = FilledButton.icon(
+      onPressed: onResults,
+      icon: const Icon(Icons.emoji_events_rounded),
+      label: const Text('See results'),
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: FilledButton.icon(
-        onPressed: onResults,
-        icon: const Icon(Icons.emoji_events_rounded),
-        label: const Text('See results'),
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-      ),
+      child: onWriteUp == null
+          ? results
+          : Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('about-puzzle-button'),
+                    onPressed: onWriteUp,
+                    icon: const Icon(Icons.auto_stories_rounded),
+                    label: const FittedBox(fit: BoxFit.scaleDown, child: Text('About this puzzle')),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: results),
+              ],
+            ),
     );
   }
 }

@@ -4,7 +4,9 @@ import '../theme.dart';
 
 /// The short write-up that goes with a puzzle: the scene, a note or
 /// reference, the pun, or why the final answer fits. The admin types it as
-/// one or two short paragraphs; it is shown after the puzzle is solved.
+/// one short paragraph (500 characters at most); it is shown after the puzzle
+/// is solved, from the "About this puzzle" button on the play screen and in
+/// the results sheet.
 ///
 /// Empty text draws nothing. Blank lines or single line breaks both start a
 /// new paragraph, so it reads well however it was typed.
