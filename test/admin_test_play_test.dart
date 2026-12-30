@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:blujem/data/api_client.dart';
@@ -71,5 +73,42 @@ void main() {
 
     game.openPuzzle(past);
     expect(game.testPlay, isFalse);
+  });
+
+  test('upcoming puzzles come down before the archive, so an admin on a fresh install sees them at once', () async {
+    final past = _json('11111111-1111-4111-8111-111111111111', '2026-12-29');
+    final future = _json('22222222-2222-4222-8222-222222222222', '2027-01-01');
+    final archiveBlocked = Completer<void>();
+    final fresh = ApiClient(
+      http: MockClient((req) async {
+        final route = req.url.path.split('/execute/').last;
+        if (route == 'puzzles/list') {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'puzzles': [future, past],
+              }),
+            ),
+            200,
+          );
+        }
+        if (route == 'puzzles/sheet') {
+          // The archive's picture hangs (a slow line); the upcoming one is quick.
+          if (req.body.contains('2026-12-29')) await archiveBlocked.future;
+          return http.Response.bytes([1, 2, 3], 200);
+        }
+        return http.Response('{}', 500);
+      }),
+    );
+    final library = PuzzleLibrary(fresh, store, clock: clock);
+    final syncing = library.sync();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+
+    expect(library.syncing, isTrue, reason: 'the archive is still coming down');
+    expect(library.upcomingForAdmin.map((p) => p.id), ['22222222-2222-4222-8222-222222222222']);
+
+    archiveBlocked.complete();
+    await syncing;
+    expect(library.syncing, isFalse);
   });
 }

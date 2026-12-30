@@ -266,8 +266,11 @@ class PuzzleLibrary extends ChangeNotifier {
         }
       }
 
-      final today = listed.where((e) => e.$1.publishDate == _today).toList();
-      final rest = listed.where((e) => e.$1.publishDate != _today).toList();
+      // Today's first, and an admin's upcoming ones with them: they must not wait
+      // behind the whole archive on a fresh install.
+      bool first((Puzzle, String) e) => e.$1.publishDate == _today || isUpcoming(e.$1);
+      final today = listed.where(first).toList();
+      final rest = listed.where((e) => !first(e)).toList();
       final fetched = <Puzzle>[...await _withImages(today)];
       _checked = true;
       // Today's sheet goes live now; the rest follows when it has downloaded.
