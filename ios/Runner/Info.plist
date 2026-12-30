@@ -26,7 +26,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.dailyjumble.blujem.catalyst</string>
+			<string>com.jambav.blujem.catalyst</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>bluejem</string>

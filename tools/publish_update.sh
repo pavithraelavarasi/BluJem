@@ -56,8 +56,8 @@ BT=$(ls -d "$(grep '^sdk.dir=' android/local.properties | cut -d= -f2)"/build-to
 # Read in full first: grep -q stops at the first match, which cuts aapt2 off
 # mid-write and, under pipefail, fails the check on a good APK.
 BADGING=$("$BT/aapt2" dump badging "$APK")
-grep -q "name='com.dailyjumble.app' versionCode='$CODE'" <<<"$BADGING" \
-    || { echo "The APK is not com.dailyjumble.app version $CODE."; exit 1; }
+grep -q "name='com.jambav.blujem' versionCode='$CODE'" <<<"$BADGING" \
+    || { echo "The APK is not com.jambav.blujem version $CODE."; exit 1; }
 SHA=$(shasum -a 256 "$APK" | cut -d' ' -f1)
 SIZE=$(stat -f %z "$APK")
 

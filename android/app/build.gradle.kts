@@ -21,7 +21,7 @@ val localProperties = Properties().apply {
 val releaseStoreFile: String? = localProperties.getProperty("RELEASE_STORE_FILE")
 
 android {
-    namespace = "com.dailyjumble.blujem"
+    namespace = "com.jambav.blujem"
     // 37 at least: the notifications plugin needs it.
     compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
@@ -35,7 +35,7 @@ android {
 
     defaultConfig {
         // The Daily Jumble app's id: BluJem replaces it, so players update in place.
-        applicationId = "com.dailyjumble.app"
+        applicationId = "com.jambav.blujem"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
