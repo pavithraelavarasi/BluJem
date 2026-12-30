@@ -151,6 +151,14 @@ class PuzzleLibrary extends ChangeNotifier {
     return _published.where((p) => p.releasedAt.isAfter(now)).toList();
   }
 
+  /// Whether [puzzle]'s time has not come yet on this phone. Only an admin's
+  /// account is sent such a puzzle (to try it out), so for a player this is
+  /// never true.
+  bool isUpcoming(Puzzle puzzle) => puzzle.releasedAt.isAfter(_clock().toUtc());
+
+  /// [comingUp], the soonest first: the puzzles an admin can try out early.
+  List<Puzzle> get upcomingForAdmin => comingUp.reversed.toList();
+
   Timer? _nextSlot;
 
   /// Wakes the app when the next slot opens — today's afternoon or night, or tomorrow's

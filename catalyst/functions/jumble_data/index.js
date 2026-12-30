@@ -180,7 +180,8 @@ async function listPuzzles(app, caller, body, res) {
 async function puzzleAnswers(app, caller, body, res) {
 	const puzzleId = String(body.puzzleId || '').trim();
 	if (!puzzleId) return sendJson(res, 400, { error: 'puzzleId is required.' });
-	const puzzle = await publishedPuzzle(app, puzzleId);
+	// An admin may try a published puzzle out before its day (a test play).
+	const puzzle = caller.role === 'admin' ? await publishedPuzzleAnyDay(app, puzzleId) : await publishedPuzzle(app, puzzleId);
 	if (!puzzle) return sendJson(res, 404, { error: 'That puzzle is not out yet.' });
 	if (caller.role !== 'admin') {
 		const [started, finished] = await Promise.all([
@@ -940,6 +941,13 @@ async function scoreRow(app, userId, puzzleId) {
 		`AND PuzzleId = '${quote(puzzleId)}'`
 	);
 	return rows.map((r) => r[PUZZLE_SCORES]).filter(Boolean)[0] || null;
+}
+
+/** A published puzzle whether or not its day has come: for an admin's test play. */
+async function publishedPuzzleAnyDay(app, puzzleId) {
+	const rows = await zcql(app, `SELECT * FROM ${PUZZLES} WHERE PuzzleId = '${quote(puzzleId)}'`);
+	const row = rows.map((r) => r[PUZZLES]).filter(Boolean)[0];
+	return row && asBool(row.Published) ? row : null;
 }
 
 async function publishedPuzzle(app, puzzleId) {

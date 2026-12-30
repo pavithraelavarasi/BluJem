@@ -246,6 +246,10 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ],
               ),
+              if (account?.isAdmin == true && library.upcomingForAdmin.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                _UpcomingAdmin(puzzles: library.upcomingForAdmin, onOpen: onOpen),
+              ],
               const SizedBox(height: 24),
               Center(
                 child: Text(
@@ -448,4 +452,53 @@ class _Chip extends StatelessWidget {
     ),
     child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
   );
+}
+
+/// Admins only: puzzles whose day has not come yet, to play as a test. They
+/// are never scored, timed by the server or kept in the record.
+class _UpcomingAdmin extends StatelessWidget {
+  const _UpcomingAdmin({required this.puzzles, required this.onOpen});
+
+  final List<Puzzle> puzzles;
+  final void Function(Puzzle) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final t = Theme.of(context).textTheme;
+    return Container(
+      key: const ValueKey('upcoming-admin'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      decoration: BoxDecoration(
+        color: p.sunken,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.accent.withValues(alpha: 0.35), width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.admin_panel_settings_rounded, size: 20, color: p.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Upcoming (admin)', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text('Test play: not timed, scored or recorded.', style: TextStyle(color: p.inkSoft, fontSize: 13)),
+          const SizedBox(height: 6),
+          for (final puzzle in puzzles)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(longDate(puzzle.publishDate), style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(puzzle.slotKind.label),
+              trailing: const Icon(Icons.play_circle_fill_rounded),
+              onTap: () => onOpen(puzzle),
+            ),
+        ],
+      ),
+    );
+  }
 }

@@ -103,7 +103,11 @@ class GameController extends ChangeNotifier {
       wordPoints[(hintsFor(rowId).shown + (letterHints[rowId] ?? 0)).clamp(0, wordPoints.length - 1)];
 
   /// This run earns points, so using a hint or a shuffle costs some.
-  bool get pointsAtStake => started && !completed && scores.available && !playedBefore && !alreadyScored;
+  bool get pointsAtStake => started && !completed && scores.available && !playedBefore && !alreadyScored && !testPlay;
+
+  /// An admin trying out a puzzle before its time: played for real, but never
+  /// timed by the server, scored, or kept in the player's record.
+  bool get testPlay => library.isUpcoming(puzzle);
   Map<int, RowHints> rowHints = const {};
 
   /// Letters the Hint button placed, per row: each counts as one hint on
@@ -399,7 +403,7 @@ class GameController extends ChangeNotifier {
     final sentAt = _now;
     // The server times the run for points from its own clock; the strip counts
     // from when the call left, so it drops a tier early rather than late.
-    _startCall = scores.start(id, restart: restart);
+    _startCall = testPlay ? Future<ScoreStart?>.value(null) : scores.start(id, restart: restart);
     _startCall!.then((clock) {
       if (clock == null || puzzle.id != id || !started) return;
       _pointsOrigin = sentAt - clock.elapsedSeconds * 1000;
@@ -609,12 +613,12 @@ class GameController extends ChangeNotifier {
       timed: !timedOut,
     );
     final wasReplay = playedBefore;
-    if (!answersShown) unawaited(records.record(run));
+    if (!answersShown && !testPlay) unawaited(records.record(run));
     // Solved by hash: the server's own words (and why it is funny) now.
     if (puzzle.answersHidden) unawaited(loadAnswers());
 
     // A replay earns nothing, so it is never sent to be scored.
-    if (wasReplay || !scores.available) return;
+    if (wasReplay || !scores.available || testPlay) return;
     scoring = true;
     final id = puzzle.id;
     scores
