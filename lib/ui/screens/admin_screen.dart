@@ -974,8 +974,18 @@ class _PublishScreenState extends State<PublishScreen> {
             const SizedBox(height: 10),
             TextField(
               controller: _explanation,
+              minLines: 5,
               maxLines: null,
-              decoration: const InputDecoration(labelText: 'Explanation (optional)', border: OutlineInputBorder()),
+              keyboardType: TextInputType.multiline,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Write-up (optional, shown to players after solving)',
+                helperText:
+                    'About two short paragraphs: the scene, a note or reference, the pun, or why the answer fits.',
+                helperMaxLines: 2,
+                alignLabelWithHint: true,
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 20),
             OutlinedButton.icon(

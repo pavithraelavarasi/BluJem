@@ -212,8 +212,16 @@ class _EditPuzzleScreenState extends State<EditPuzzleScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: _explanation,
+              minLines: 5,
+              maxLines: null,
+              keyboardType: TextInputType.multiline,
+              textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
-                labelText: "Why it's funny (shown after solving)",
+                labelText: 'Write-up (optional, shown to players after solving)',
+                helperText:
+                    'About two short paragraphs: the scene, a note or reference, the pun, or why the answer fits.',
+                helperMaxLines: 2,
+                alignLabelWithHint: true,
                 border: OutlineInputBorder(),
               ),
             ),
