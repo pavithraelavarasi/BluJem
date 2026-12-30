@@ -26,7 +26,7 @@ class StoreRelease {
 ///   downloads in the background and restarts the app; nothing is installed by
 ///   this app.
 class StoreUpdates {
-  StoreUpdates({http.Client? client, this.bundleId = 'com.bluejem.app', this.country = 'in'})
+  StoreUpdates({http.Client? client, this.bundleId = 'com.jambav.blujem', this.country = 'in'})
       : _http = client ?? http.Client();
 
   final http.Client _http;

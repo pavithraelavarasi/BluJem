@@ -1,4 +1,4 @@
-package com.dailyjumble.blujem
+package com.jambav.blujem
 
 import android.content.Context
 import android.content.Intent

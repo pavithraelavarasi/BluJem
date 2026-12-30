@@ -49,7 +49,7 @@ void main() {
     );
     expect(await store.newerOnAppStore(installed: '1.40.0'), isNull);
     expect(asked.host, 'itunes.apple.com');
-    expect(asked.queryParameters, {'bundleId': 'com.bluejem.app', 'country': 'in'});
+    expect(asked.queryParameters, {'bundleId': 'com.jambav.blujem', 'country': 'in'});
   });
 
   test('a failed lookup offers nothing', () async {
