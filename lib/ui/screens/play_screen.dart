@@ -36,6 +36,10 @@ class PlayScreen extends StatefulWidget {
   /// Whether a game is on screen, so nothing else lifts its screenshot block.
   static bool open = false;
 
+  /// Screenshots are blocked only while a game is in progress: not before it
+  /// starts, and not once it has ended.
+  static bool blocksScreenshots({required bool started, required bool completed}) => started && !completed;
+
   @override
   State<PlayScreen> createState() => _PlayScreenState();
 }
@@ -112,10 +116,10 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // No screenshots or recordings of the board: the puzzle stays a puzzle.
-    // Sharing a win goes through its own card, drawn without the answer.
+    // No screenshots or recordings while a game is being played: the puzzle
+    // stays a puzzle. Before it starts and once it has ended they are allowed,
+    // so a finished puzzle can be shared.
     PlayScreen.open = true;
-    unawaited(NoScreenshot.instance.screenshotOff().catchError((Object _) => false));
     game.onSound = feedback.play;
     game.onHintUnavailable = () {
       if (!mounted) return;
@@ -142,6 +146,18 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
           }
         : {};
     _onGame();
+  }
+
+  /// Whether screenshots are blocked right now.
+  bool _shotsBlocked = false;
+
+  /// Blocks screenshots while a game is in progress, and only then.
+  void _syncScreenshots() {
+    final block = PlayScreen.blocksScreenshots(started: game.started, completed: game.completed);
+    if (block == _shotsBlocked) return;
+    _shotsBlocked = block;
+    final shots = NoScreenshot.instance;
+    unawaited((block ? shots.screenshotOff() : shots.screenshotOn()).catchError((Object _) => false));
   }
 
   @override
@@ -232,6 +248,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   }
 
   void _onGame() {
+    _syncScreenshots();
     if (game.started && !game.completed) {
       _shake.start();
       _lockTip();
