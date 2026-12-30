@@ -260,6 +260,9 @@ function uploadPage() {
 			<input id="final" autocomplete="off" spellcheck="false" style="text-transform:uppercase">
 			<label for="quip">Quip <span class="hint">— optional: a short funny line for the bottom of the picture players share, e.g. "Fore! Can you crack it?"</span></label>
 			<input id="quip" maxlength="80" autocomplete="off" autocapitalize="sentences">
+			<label for="writeup">Write-up <span class="hint">— optional: about two short paragraphs players read after solving. The scene or a current-affairs or historic reference, a funny or philosophical note, the pun, or why the final answer fits. Press Enter twice for a new paragraph.</span></label>
+			<textarea id="writeup" maxlength="2000" rows="7" spellcheck="true" autocapitalize="sentences" style="font-family:inherit;font-size:1rem;min-height:150px;line-height:1.5"></textarea>
+			<div class="hint" id="writeupCount" style="text-align:right">0 / 2000</div>
 			<button class="primary" id="uploadBtn">Upload</button>
 		</div>
 		<div class="msg" id="uploadMsg"></div>
@@ -759,6 +762,8 @@ function uploadPage() {
 		showFinalLetters();
 		if (p.finalAnswer) { $('final').value = String(p.finalAnswer).replace(/[^A-Za-z]+/g, ' ').trim(); finalTyped = true; }
 		$('quip').value = p.quip || '';
+		$('writeup').value = p.finalExplanation || '';
+		writeupCount();
 	}
 
 	function endEdit() {
@@ -902,6 +907,12 @@ function uploadPage() {
 		} catch (e) { show($('sameMsg'), 'Could not compare the two pictures: ' + e.message, false); }
 	}
 
+	// The running length under the write-up box.
+	function writeupCount() {
+		$('writeupCount').textContent = $('writeup').value.length + ' / 2000';
+	}
+	$('writeup').addEventListener('input', writeupCount);
+
 	// An empty form, ready for the next puzzle.
 	function clearForm() {
 		endEdit();
@@ -911,6 +922,8 @@ function uploadPage() {
 		$('text').value = '';
 		$('final').value = '';
 		$('quip').value = '';
+		$('writeup').value = '';
+		writeupCount();
 		finalTyped = false;
 		$('wordAnswers').innerHTML = '';
 		parsedWords = [];
@@ -947,6 +960,7 @@ function uploadPage() {
 				cartoonBase64: file ? await picked.cartoon : '',
 				wordlessBase64: wordless ? await picked.wordless : '',
 				quip: $('quip').value.trim(),
+				explanation: $('writeup').value,
 				answers: words.some(Boolean) || final ? { words, final } : null
 			});
 			show($('uploadMsg'), 'Uploading…', true);

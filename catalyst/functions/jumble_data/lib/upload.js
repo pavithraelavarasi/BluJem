@@ -51,7 +51,7 @@ function prepareUpload(body) {
 		Published: hasAnswers ? 'true' : 'false',
 		FinalAnswer: finalAnswer,
 		FinalClue: String(body.clue || parsed.clue || ''),
-		FinalExplanation: String(body.explanation || ''),
+		FinalExplanation: cleanWriteUp(body.explanation),
 		Quip: cleanQuip(body.quip),
 		// Only the circles matter: the app lays the page out from the letters.
 		FinalBoxes: JSON.stringify(Array.from({ length: parsed.pattern.boxes }, () => ({ x: 0, y: 0, w: 0, h: 0, c: true }))),
@@ -74,6 +74,25 @@ function cleanQuip(quip) {
 	return String(quip == null ? '' : quip).replace(/\s+/g, ' ').trim().slice(0, MAX_QUIP);
 }
 
+/** The longest write-up kept: roughly two long paragraphs. */
+const MAX_WRITEUP = 2000;
+
+/**
+ * The admin's write-up for a puzzle, shown to players after solving: line
+ * breaks kept (they separate paragraphs), runs of blank lines folded to one,
+ * spaces tidied, trimmed, and cut at [MAX_WRITEUP] characters.
+ */
+function cleanWriteUp(text) {
+	return String(text == null ? '' : text)
+		.replace(/\r\n?/g, '\n')
+		.split('\n')
+		.map((line) => line.replace(/[ \t]+/g, ' ').trim())
+		.join('\n')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim()
+		.slice(0, MAX_WRITEUP);
+}
+
 /** The Stratus key of a slot's cartoon. */
 function cartoonKey(date, slot) {
 	return `puzzles/${date}/${slot}/cartoon.png`;
@@ -86,4 +105,4 @@ function imageType(bytes) {
 	return null;
 }
 
-module.exports = { cleanQuip, MAX_QUIP, prepareUpload, cartoonKey, imageType };
+module.exports = { cleanQuip, MAX_QUIP, cleanWriteUp, MAX_WRITEUP, prepareUpload, cartoonKey, imageType };

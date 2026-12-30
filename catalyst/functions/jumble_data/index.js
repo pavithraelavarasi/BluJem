@@ -309,7 +309,9 @@ async function uploadPuzzle(app, caller, body, res) {
 	if (wordlessProblem) return sendJson(res, 400, { problems: [wordlessProblem] });
 
 	const row = { ...values, SheetKey: sheetKey };
-	if (current && !body.explanation) row.FinalExplanation = current.FinalExplanation || '';
+	// A form without the write-up box (an older page) keeps the one already
+	// saved; a form that sends it empty clears it.
+	if (current && body.explanation == null) row.FinalExplanation = current.FinalExplanation || '';
 	// A form without the quip box (an older page) keeps the quip already saved.
 	if (current && body.quip == null) row.Quip = current.Quip || '';
 	if (current && !body.clue) row.FinalClue = current.FinalClue || row.FinalClue;

@@ -194,3 +194,21 @@ test('the admin quip is saved on one line, trimmed and short', () => {
 	assert.equal(puzzleFromRow({ PuzzleId: 'p', Quip: 'Fore!' }).quip, 'Fore!');
 	assert.equal(playerView({ PuzzleId: 'p', Quip: 'Fore!' }).quip, 'Fore!');
 });
+
+test('the write-up keeps its paragraphs, tidies spaces and is capped', () => {
+	const { cleanWriteUp, MAX_WRITEUP } = require('../lib/upload');
+	assert.equal(cleanWriteUp('  One   scene.\r\n\r\n\r\n\r\nTwo\tpun.  \n'), 'One scene.\n\nTwo pun.');
+	assert.equal(cleanWriteUp(undefined), '');
+	assert.equal(cleanWriteUp(null), '');
+	assert.equal(cleanWriteUp(' \n \n '), '');
+	assert.equal(cleanWriteUp('x'.repeat(5000)).length, MAX_WRITEUP);
+});
+
+test('the admin page has a write-up box that is loaded, cleared and sent', () => {
+	const { uploadPage } = require('../lib/upload-page');
+	const html = String(uploadPage());
+	assert.match(html, /<textarea id="writeup"/);
+	assert.match(html, /explanation: \$\('writeup'\)\.value/);
+	assert.match(html, /\$\('writeup'\)\.value = p\.finalExplanation/);
+	assert.match(html, /\$\('writeup'\)\.value = ''/);
+});
