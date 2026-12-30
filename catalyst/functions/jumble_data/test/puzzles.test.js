@@ -204,11 +204,38 @@ test('the write-up keeps its paragraphs, tidies spaces and is capped', () => {
 	assert.equal(cleanWriteUp('x'.repeat(5000)).length, MAX_WRITEUP);
 });
 
-test('the admin page has a write-up box that is loaded, cleared and sent', () => {
+test('the admin page has two write-up boxes that are loaded, cleared and sent', () => {
 	const { uploadPage } = require('../lib/upload-page');
 	const html = String(uploadPage());
-	assert.match(html, /<textarea id="writeup"/);
-	assert.match(html, /explanation: \$\('writeup'\)\.value/);
-	assert.match(html, /\$\('writeup'\)\.value = p\.finalExplanation/);
-	assert.match(html, /\$\('writeup'\)\.value = ''/);
+	assert.match(html, /<textarea id="writeup1"/);
+	assert.match(html, /<textarea id="writeup2"/);
+	assert.match(html, /explanation: getWriteup\(\)/);
+	assert.match(html, /setWriteup\(p\.finalExplanation\)/);
+	assert.match(html, /setWriteup\(''\)/);
+});
+
+test('the two write-up boxes join into one text and split back, in the served script', () => {
+	const { uploadPage } = require('../lib/upload-page');
+	const html = String(uploadPage());
+	const src = (name) => {
+		const m = new RegExp('function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n\\t\\}').exec(html);
+		assert.ok(m, name + ' is in the page');
+		return m[0];
+	};
+	const els = {};
+	const $ = (id) => (els[id] = els[id] || { value: '', textContent: '' });
+	const run = new Function('$', src('writeupCount') + src('getWriteup') + src('setWriteup') + 'return { getWriteup, setWriteup };');
+	const { getWriteup, setWriteup } = run($);
+	$('writeup1').value = '  Scene.  ';
+	$('writeup2').value = ' Pun. ';
+	assert.equal(getWriteup(), 'Scene.\n\nPun.');
+	$('writeup2').value = '';
+	assert.equal(getWriteup(), 'Scene.');
+	$('writeup1').value = '';
+	assert.equal(getWriteup(), '');
+	setWriteup('One.\n\nTwo.\nThree.');
+	assert.equal($('writeup1').value, 'One.');
+	assert.equal($('writeup2').value, 'Two.\n\nThree.');
+	setWriteup('');
+	assert.equal($('writeup1').value + $('writeup2').value, '');
 });
