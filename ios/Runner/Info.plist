@@ -29,7 +29,7 @@
 			<string>com.jambav.blujem.catalyst</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>bluejem</string>
+				<string>jambavblujem</string>
 			</array>
 		</dict>
 	</array>
