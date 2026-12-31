@@ -17,6 +17,7 @@ import 'guide.dart';
 import 'juice.dart';
 import 'share_win_button.dart';
 import 'tile_row.dart';
+import 'words_card.dart';
 import 'write_up_card.dart';
 
 /// The countdown, or "Time's up" with a way to start over.
@@ -841,6 +842,8 @@ class _CompletionBody extends StatelessWidget {
                 child: WriteUpCard(text: puzzle.finalExplanation, maxBodyHeight: MediaQuery.sizeOf(context).height * 0.3),
               ),
             ],
+            const SizedBox(height: 16),
+            WordsCard(game: game),
             const SizedBox(height: 16),
             PopIn(
               delay: const Duration(milliseconds: 350),
