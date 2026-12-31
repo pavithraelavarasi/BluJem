@@ -22,6 +22,15 @@ void main() {
       ]);
     });
 
+    test('“SOUP”ER MOM puts the closing quote after the P', () {
+      final shape = AnswerShape.of('“SOUP”ER MOM');
+      expect(shape.groups, [6, 3]);
+      expect(shape.marks, const [
+        AnswerMark(0, '“', before: true),
+        AnswerMark(3, '”', before: false),
+      ]);
+    });
+
     test("CREW'S SHIP is printed with its quotes and apostrophe", () {
       final shape = AnswerShape.of('"CREW\'S" SHIP');
       expect(shape.groups, [4, 1, 4]);
