@@ -22,4 +22,18 @@ void main() {
     final third = layout.positions[2];
     expect(layout.nearest(third.translate(layout.size / 2, layout.size / 2)), 2);
   });
+
+  test('quotes get their own room: inside a word and at both ends of the row', () {
+    final pad = markPad('"OAR"DEAL', [7]);
+    final layout = TileLayout.of([7], 400, maxSize: 44, pad: pad);
+    final size = layout.size;
+    // Room for the opening quote before the first square.
+    expect(layout.positions.first.dx, greaterThanOrEqualTo(size * 0.4));
+    // A wider gap between R and D than between O and A.
+    final inner = layout.positions[3].dx - layout.positions[2].dx;
+    final plain = layout.positions[2].dx - layout.positions[1].dx;
+    expect(inner, greaterThan(plain + size * 0.3));
+    // And the last square leaves the row's right edge clear.
+    expect(layout.positions.last.dx + size, lessThanOrEqualTo(400));
+  });
 }

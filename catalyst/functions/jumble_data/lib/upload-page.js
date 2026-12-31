@@ -620,7 +620,7 @@ function uploadPage() {
 		let text = letters.filter(Boolean).join('');
 		if (boxes === letters.length) {
 			let i = 0;
-			text = [...finalPattern].map((ch) => (ch === '□' ? letters[i++] || '' : ' ')).join('').replace(/ +/g, ' ').trim();
+			text = [...finalPattern].map((ch) => (ch === '□' ? letters[i++] || '' : ch === NL ? ' ' : ch)).join('').replace(/ +/g, ' ').trim();
 		}
 		$('final').value = text;
 	}
@@ -760,7 +760,7 @@ function uploadPage() {
 			if (answer) { input.value = answer; delete input.dataset.jumbled; }
 		});
 		showFinalLetters();
-		if (p.finalAnswer) { $('final').value = String(p.finalAnswer).replace(/[^A-Za-z]+/g, ' ').trim(); finalTyped = true; }
+		if (p.finalAnswer) { $('final').value = String(p.finalAnswer).replace(/\s+/g, ' ').trim(); finalTyped = true; }
 		$('quip').value = p.quip || '';
 		setWriteup(p.finalExplanation);
 	}

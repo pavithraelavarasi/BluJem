@@ -39,43 +39,66 @@ class TileLayout {
     int sizeFor = 0,
     List<int> breaks = const [],
     double heightFactor = 1,
+    List<double> pad = const [],
   }) {
-    if (breaks.isNotEmpty && maxWidth / _units(groups) < maxSize) {
+    if (breaks.isNotEmpty && maxWidth / _units(groups, pad, 0, true) < maxSize) {
       final split = splitAt(groups, breaks);
-      final size = min(maxSize, maxWidth / split.map(_units).reduce(max));
-      if (size >= minSize) return _place(split, size, maxWidth, heightFactor);
+      final size = min(maxSize, maxWidth / _lineUnits(split, pad).reduce(max));
+      if (size >= minSize) return _place(split, size, maxWidth, heightFactor, pad);
     }
     for (var lines = 1; lines <= max(1, groups.length); lines++) {
       final split = _split(groups, lines);
       final total = groups.fold<int>(0, (a, b) => a + b);
       final widest = max(
-        split.map((g) => _units(g)).reduce(max),
-        lines == 1 && sizeFor > total ? _units([sizeFor]) : 0.0,
+        _lineUnits(split, pad).reduce(max),
+        lines == 1 && sizeFor > total ? _units([sizeFor], const [], 0, true) : 0.0,
       );
       final size = min(maxSize, maxWidth / widest);
-      if (size >= minSize || lines == groups.length) return _place(split, size, maxWidth, heightFactor);
+      if (size >= minSize || lines == groups.length) return _place(split, size, maxWidth, heightFactor, pad);
     }
-    return _place([groups], min(maxSize, maxWidth / _units(groups)), maxWidth, heightFactor);
+    return _place([groups], min(maxSize, maxWidth / _units(groups, pad, 0, true)), maxWidth, heightFactor, pad);
   }
 
   /// Squares plus the gaps: a little between squares, more between groups.
-  static double _units(List<int> groups) {
+  /// [pad] is extra room, in squares, before each square (and after the last):
+  /// where a quote sits between two letters of one word, or at the row's end.
+  static double _units(List<int> groups, List<double> pad, int start, bool last) {
     final squares = groups.fold<int>(0, (a, b) => a + b);
-    return squares * 1.08 + (groups.length - 1) * 0.5;
+    var extra = 0.0;
+    for (var i = start; i < start + squares; i++) {
+      if (i < pad.length) extra += pad[i];
+    }
+    if (last && start + squares < pad.length) extra += pad[start + squares];
+    return squares * 1.08 + (groups.length - 1) * 0.5 + extra;
   }
 
-  static TileLayout _place(List<List<int>> lines, double size, double maxWidth, [double heightFactor = 1]) {
+  static List<double> _lineUnits(List<List<int>> lines, List<double> pad) {
+    final out = <double>[];
+    var start = 0;
+    for (var l = 0; l < lines.length; l++) {
+      out.add(_units(lines[l], pad, start, l == lines.length - 1));
+      start += lines[l].fold<int>(0, (a, b) => a + b);
+    }
+    return out;
+  }
+
+  static TileLayout _place(List<List<int>> lines, double size, double maxWidth,
+      [double heightFactor = 1, List<double> pad = const []]) {
     final out = <Offset>[];
     final tall = size * heightFactor;
     final lineGap = size * 0.3;
+    final units = _lineUnits(lines, pad);
+    var index = 0;
     for (var l = 0; l < lines.length; l++) {
-      final width = _units(lines[l]) * size - size * 0.08;
+      final width = units[l] * size - size * 0.08;
       var x = (maxWidth - width) / 2;
       final y = l * (tall + lineGap);
       for (var g = 0; g < lines[l].length; g++) {
         for (var i = 0; i < lines[l][g]; i++) {
+          if (index < pad.length) x += pad[index] * size;
           out.add(Offset(x, y));
           x += size * 1.08;
+          index++;
         }
         x += size * 0.5;
       }
@@ -138,6 +161,29 @@ class TileLayout {
     }
     return best;
   }
+}
+
+/// Room (in squares) a quote or other mark of [answer] needs where the squares
+/// have no gap of their own: before square i at index i, after the last at the
+/// end. Marks between two groups use the gap that is already there.
+List<double> markPad(String answer, List<int> groups) {
+  final shape = AnswerShape.of(answer);
+  final n = groups.fold<int>(0, (a, b) => a + b);
+  if (shape.letters != n) return const [];
+  final starts = <int>{};
+  var at = 0;
+  for (final g in groups) {
+    starts.add(at);
+    at += g;
+  }
+  final pad = List<double>.filled(n + 1, 0);
+  const room = 0.45;
+  for (final m in shape.marks) {
+    final slot = m.before ? m.index : m.index + 1;
+    if (slot > 0 && slot < n && starts.contains(slot)) continue;
+    pad[slot] = max(pad[slot], room);
+  }
+  return pad;
 }
 
 /// One row of letter squares — a word or the final answer — played two ways
@@ -402,6 +448,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
           sizeFor: widget.sizeFor,
           breaks: widget.lineBreaks,
           heightFactor: widget.heightFactor,
+          pad: widget.answerText == null ? const [] : markPad(widget.answerText!, widget.groups),
         );
         if (layout.positions.length != widget.row.length) return const SizedBox.shrink();
         _layout = layout;
@@ -641,7 +688,7 @@ class _TileRowState extends State<TileRow> with TickerProviderStateMixin {
             child: Text(
               m.text,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: layout.size * 0.62, fontWeight: FontWeight.w700, color: p.ink, height: 1),
+              style: TextStyle(fontSize: layout.size * 0.8, fontWeight: FontWeight.w900, color: p.ink, height: 1),
             ),
           ),
         ),
