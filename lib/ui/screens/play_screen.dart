@@ -681,7 +681,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                       )
                     : const SizedBox.shrink(),
               ),
-              if (_showWriteUp)
+              if (_showResultWindow)
                 // Solved, with a write-up: one scrolling window in place of the
                 // cartoon, gems and tiles: the whole cartoon across the width,
                 // the final answer in plain words, then the write-up.
@@ -954,11 +954,12 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   /// The final answer, the last page: the circled letters, swapped into place.
   /// Solved, and the admin wrote something about it: the write-up shows on
   /// the final page, in the room under the answer.
-  bool get _showWriteUp => game.completed && WriteUpCard.paragraphs(game.puzzle.finalExplanation).isNotEmpty;
+  /// Solved: the board gives way to one scrolling window (cartoon, answer, write-up).
+  bool get _showResultWindow => game.completed;
 
-  /// Once solved, a puzzle with a write-up shows one scrolling window: the whole
+  /// Once solved, a puzzle shows one scrolling window: the whole
   /// cartoon across the width, the final answer in plain words under it, then
-  /// the write-up. No gems or tiles; the "See results" bar stays below.
+  /// the write-up when there is one. No gems or tiles; the "See results" bar stays below.
   Widget _resultWindow(BuildContext context) {
     final p = context.palette;
     final puzzle = game.puzzle;
@@ -977,8 +978,10 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
               textAlign: TextAlign.center,
               style: TextStyle(color: p.accent, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1.5),
             ),
-            const SizedBox(height: 12),
-            WriteUpCard(text: puzzle.finalExplanation, titled: false),
+            if (WriteUpCard.paragraphs(puzzle.finalExplanation).isNotEmpty) ...[
+              const SizedBox(height: 12),
+              WriteUpCard(text: puzzle.finalExplanation, titled: false),
+            ],
           ],
         ),
       ),
