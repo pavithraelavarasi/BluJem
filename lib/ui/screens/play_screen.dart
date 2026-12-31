@@ -292,8 +292,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
       if (!game.answersShown && !game.board.finalRow.revealed) {
         _cheer(game.score?.perfect ?? false ? 'Perfect!' : 'Cracked it!', context.palette.accent, big: true);
       }
-      // The solved row, the banner and the confetti get a moment before the results.
-      Future.delayed(const Duration(milliseconds: 1600), _showResults);
+      // The results do not open by themselves: the player reads the answer and the
+      // write-up in the solved window and taps "See results" when ready.
     }
   }
 
