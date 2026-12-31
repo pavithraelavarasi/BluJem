@@ -123,12 +123,11 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     game.onSound = feedback.play;
     game.onHintUnavailable = () {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('This needs a connection to BluJem. Try again in a moment.')));
+      _note(const Text('This needs a connection to BluJem. Try again in a moment.'));
     };
     game.onHintNeedsSignIn = () {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in to use hints.')));
+      _note(const Text('Sign in to use hints.'));
     };
     game.addListener(_onGame);
     // A run left part-way carries on, its clock running again.
@@ -187,6 +186,23 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   /// A shake, once the phone has come to rest: every unsolved word jumbled
   /// again — felt (a double buzz), seen (the words jiggle and their letters
   /// glide, while the phone is still so they can be watched) and said (a note).
+  /// A short note, pinned to the top of the screen so it never covers the letters.
+  void _note(Widget content, {Duration duration = const Duration(seconds: 2), bool closeIcon = false}) {
+    final media = MediaQuery.of(context);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: content,
+          duration: duration,
+          showCloseIcon: closeIcon,
+          closeIconColor: Colors.white,
+          behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.fromLTRB(16, 0, 16, media.size.height - media.padding.top - 76),
+        ),
+      );
+  }
+
   void _onShake() {
     if (_asking) return;
     unawaited(_shakeMix());
@@ -197,23 +213,17 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     if (!game.rescramble() || !mounted) return;
     unawaited(shuffleBuzz());
     setState(() => _shuffleTick++);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.shuffle_rounded, color: Colors.white, size: 20),
-              SizedBox(width: 8),
-              Text('Letters reshuffled', style: TextStyle(fontWeight: FontWeight.w700)),
-            ],
-          ),
-          behavior: SnackBarBehavior.floating,
-          width: 220,
-          duration: Duration(milliseconds: 1600),
-        ),
-      );
+    _note(
+      const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.shuffle_rounded, color: Colors.white, size: 20),
+          SizedBox(width: 8),
+          Text('Letters reshuffled', style: TextStyle(fontWeight: FontWeight.w700)),
+        ],
+      ),
+      duration: const Duration(milliseconds: 1600),
+    );
   }
 
   bool _tipChecked = false;
@@ -227,24 +237,17 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
     if (prefs.getBool('lock_tip_seen_v1') == true) return;
     await prefs.setBool('lock_tip_seen_v1', true);
     if (!mounted || game.completed) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 7),
-          showCloseIcon: true,
-          closeIconColor: Colors.white,
-          // Above the letters, not over them.
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 150),
-          content: Row(
-            children: [
-              const Icon(Icons.lock_rounded, color: Gem.gold),
-              const SizedBox(width: 12),
-              const Expanded(child: Text('Tip: hold a letter to lock it. Slide across several to lock them together.')),
-            ],
-          ),
-        ),
-      );
+    _note(
+      const Row(
+        children: [
+          Icon(Icons.lock_rounded, color: Gem.gold),
+          SizedBox(width: 12),
+          Expanded(child: Text('Tip: hold a letter to lock it. Slide across several to lock them together.')),
+        ],
+      ),
+      duration: const Duration(seconds: 7),
+      closeIcon: true,
+    );
   }
 
   void _onGame() {
@@ -839,21 +842,12 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
 
   /// A letter a hint put right was touched: it stays, and a short note says why.
   void _fixedLetter() {
-    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text('You already used a hint here, and this letter is now in its correct place.'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+    _note(const Text('You already used a hint here, and this letter is now in its correct place.'));
   }
 
   /// A letter the player locked was touched: it stays until a long press unlocks it.
   void _heldLetter() {
-    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    messenger.showSnackBar(
-      const SnackBar(content: Text('This letter is locked. Long-press it to unlock.'), duration: Duration(seconds: 2)),
-    );
+    _note(const Text('This letter is locked. Long-press it to unlock.'));
   }
 
   /// A long press on a letter: lock it where it is, or unlock it.
