@@ -13,6 +13,15 @@ import 'test_data.dart';
 
 void main() {
   group('answer shape', () {
+    test('a quote in the middle of a word sits after the letter before it', () {
+      final shape = AnswerShape.of('"OAR"DEAL');
+      expect(shape.groups, [7]);
+      expect(shape.marks, [
+        const AnswerMark(0, '“', before: true),
+        const AnswerMark(2, '”', before: false),
+      ]);
+    });
+
     test("CREW'S SHIP is printed with its quotes and apostrophe", () {
       final shape = AnswerShape.of('"CREW\'S" SHIP');
       expect(shape.groups, [4, 1, 4]);

@@ -834,6 +834,8 @@ class _CompletionBody extends StatelessWidget {
                 maxTile: 40,
               ),
             ),
+            const SizedBox(height: 16),
+            WordsCard(game: game),
             if (puzzle.finalExplanation.trim().isNotEmpty) ...[
               const SizedBox(height: 16),
               PopIn(
@@ -842,8 +844,6 @@ class _CompletionBody extends StatelessWidget {
                 child: WriteUpCard(text: puzzle.finalExplanation, maxBodyHeight: MediaQuery.sizeOf(context).height * 0.3),
               ),
             ],
-            const SizedBox(height: 16),
-            WordsCard(game: game),
             const SizedBox(height: 16),
             PopIn(
               delay: const Duration(milliseconds: 350),

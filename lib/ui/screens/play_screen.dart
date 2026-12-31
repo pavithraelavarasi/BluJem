@@ -985,12 +985,12 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                 ),
               const SizedBox(height: 12),
               answer,
+              const SizedBox(height: 12),
+              WordsCard(game: game),
               if (hasWriteUp) ...[
                 const SizedBox(height: 12),
                 WriteUpCard(text: puzzle.finalExplanation, titled: false),
               ],
-              const SizedBox(height: 12),
-              WordsCard(game: game),
               if (!hasWriteUp) ...[
                 const SizedBox(height: 10),
                 Text(

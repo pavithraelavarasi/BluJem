@@ -40,6 +40,8 @@ class AnswerShape {
 
     for (final c in answer.trim().split('')) {
       if (isLetter(c)) {
+        // A quote inside a word ("OAR"DEAL) closes the letters before it.
+        flushClosing();
         if (opening.isNotEmpty) {
           marks.add(AnswerMark(letters, _curly(opening.toString(), opens: true), before: true));
           opening = StringBuffer();
