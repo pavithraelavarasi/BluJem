@@ -838,7 +838,7 @@ class _CompletionBody extends StatelessWidget {
               PopIn(
                 key: const ValueKey('write-up-pop'),
                 delay: const Duration(milliseconds: 250),
-                child: WriteUpCard(text: puzzle.finalExplanation),
+                child: WriteUpCard(text: puzzle.finalExplanation, maxBodyHeight: MediaQuery.sizeOf(context).height * 0.3),
               ),
             ],
             const SizedBox(height: 16),

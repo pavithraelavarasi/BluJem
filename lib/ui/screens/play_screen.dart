@@ -953,7 +953,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
 
   /// Once solved, a puzzle shows one scrolling window: the whole
   /// cartoon across the width, the final answer in plain words under it, then
-  /// the write-up when there is one. No gems or tiles; the "See results" bar stays below.
+  /// the write-up when there is one. No gems or tiles; the results bar stays below.
   Widget _resultWindow(BuildContext context) {
     final p = context.palette;
     final puzzle = game.puzzle;
@@ -987,7 +987,10 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
               if (hasWriteUp) ...[
                 const SizedBox(height: 12),
                 WriteUpCard(text: puzzle.finalExplanation, titled: false),
-              ] else ...[
+              ],
+              const SizedBox(height: 12),
+              _WordsCard(game: game),
+              if (!hasWriteUp) ...[
                 const SizedBox(height: 10),
                 Text(
                   resultNote,
@@ -1492,7 +1495,7 @@ class _ActionBar extends StatelessWidget {
       child: FilledButton.icon(
         onPressed: onResults,
         icon: const Icon(Icons.emoji_events_rounded),
-        label: const Text('See results'),
+        label: const Text("Let's see how you did!"),
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
       ),
     );
@@ -1539,6 +1542,71 @@ class _MoreMenu extends StatelessWidget {
             child: ListTile(leading: Icon(Icons.ios_share_rounded), title: Text('Share your win')),
           ),
       ],
+    );
+  }
+}
+
+/// The puzzle's words with what each one means: the learning part of the
+/// solved window.
+class _WordsCard extends StatelessWidget {
+  const _WordsCard({required this.game});
+  final GameController game;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final t = Theme.of(context).textTheme;
+    final words = [
+      for (final w in game.puzzle.words)
+        if (w.answer.isNotEmpty) w.answer.trim().toUpperCase(),
+    ];
+    if (words.isEmpty) return const SizedBox.shrink();
+    return Container(
+      key: const ValueKey('words-card'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      decoration: BoxDecoration(
+        color: p.sunken,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.accent.withValues(alpha: 0.35), width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.menu_book_rounded, size: 20, color: p.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Words and meanings', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final w in words)
+            FutureBuilder<String?>(
+              future: game.hints.meaningOf(w),
+              builder: (context, snap) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      w,
+                      style: TextStyle(color: p.accent, fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      snap.connectionState != ConnectionState.done
+                          ? ' '
+                          : (snap.data ?? 'No meaning saved for this word yet.'),
+                      style: TextStyle(color: snap.data == null ? p.inkSoft : p.ink, fontSize: 16, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

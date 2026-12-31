@@ -17,10 +17,15 @@ class WriteUpCard extends StatelessWidget {
     this.title = 'About this puzzle',
     this.scrollable = false,
     this.titled = true,
+    this.maxBodyHeight,
   });
 
   final String text;
   final String title;
+
+  /// When set, the text scrolls inside the box once it is taller than this,
+  /// so the box scrolls and the page around it does not.
+  final double? maxBodyHeight;
 
   /// Draw the title above the text (the scrolling form never does).
   final bool titled;
@@ -43,7 +48,7 @@ class WriteUpCard extends StatelessWidget {
       children: [
         for (var i = 0; i < parts.length; i++) ...[
           if (i > 0) const SizedBox(height: 10),
-          SelectableText(parts[i], style: TextStyle(color: p.inkSoft, fontSize: 15, height: 1.5)),
+          SelectableText(parts[i], style: TextStyle(color: p.inkSoft, fontSize: 17, height: 1.5)),
         ],
       ],
     );
@@ -75,10 +80,42 @@ class WriteUpCard extends StatelessWidget {
             Expanded(
               child: Scrollbar(child: SingleChildScrollView(child: body)),
             )
+          else if (maxBodyHeight != null)
+            _ScrollBox(maxHeight: maxBodyHeight!, child: body)
           else
             body,
         ],
       ),
     );
   }
+}
+
+/// [child] up to [maxHeight] tall, scrolling inside itself beyond that.
+class _ScrollBox extends StatefulWidget {
+  const _ScrollBox({required this.maxHeight, required this.child});
+  final double maxHeight;
+  final Widget child;
+
+  @override
+  State<_ScrollBox> createState() => _ScrollBoxState();
+}
+
+class _ScrollBoxState extends State<_ScrollBox> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(maxHeight: widget.maxHeight),
+    child: Scrollbar(
+      controller: _controller,
+      thumbVisibility: true,
+      child: SingleChildScrollView(controller: _controller, child: widget.child),
+    ),
+  );
 }

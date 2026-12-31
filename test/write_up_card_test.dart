@@ -25,4 +25,12 @@ void main() {
     await tester.pumpWidget(_host(const WriteUpCard(text: '  \n ')));
     expect(find.byKey(const ValueKey('write-up')), findsNothing);
   });
+
+  testWidgets('a capped write-up box scrolls inside itself', (tester) async {
+    final long = List.generate(40, (i) => 'Sentence number $i of a long write-up.').join(' ');
+    await tester.pumpWidget(_host(WriteUpCard(text: long, maxBodyHeight: 200)));
+    expect(tester.getSize(find.byKey(const ValueKey('write-up'))).height, lessThan(300));
+    // The text is taller than the box, so it scrolls inside it.
+    expect(tester.getSize(find.byType(SelectableText)).height, greaterThan(200));
+  });
 }
