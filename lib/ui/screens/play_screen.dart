@@ -963,30 +963,57 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   Widget _resultWindow(BuildContext context) {
     final p = context.palette;
     final puzzle = game.puzzle;
-    return Scrollbar(
-      child: SingleChildScrollView(
-        key: const ValueKey('result-window'),
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            CartoonView(puzzle: puzzle, fitWidth: true),
-            const SizedBox(height: 12),
-            Text(
-              puzzle.finalAnswer.trim().toUpperCase(),
-              key: const ValueKey('result-answer'),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: p.accent, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1.5),
-            ),
-            if (WriteUpCard.paragraphs(puzzle.finalExplanation).isNotEmpty) ...[
+    final hasWriteUp = WriteUpCard.paragraphs(puzzle.finalExplanation).isNotEmpty;
+    final answer = Text(
+      puzzle.finalAnswer.trim().toUpperCase(),
+      key: const ValueKey('result-answer'),
+      textAlign: TextAlign.center,
+      style: TextStyle(color: p.accent, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+    );
+    return LayoutBuilder(
+      builder: (context, box) => Scrollbar(
+        child: SingleChildScrollView(
+          key: const ValueKey('result-window'),
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasWriteUp)
+                // The cartoon across the width; the write-up follows as you scroll.
+                CartoonView(puzzle: puzzle, fitWidth: true)
+              else
+                // No write-up: the cartoon takes what is left, so the answer and
+                // the note below it are in view without scrolling.
+                SizedBox(
+                  height: max(220.0, box.maxHeight - _resultNoteSpace),
+                  child: CartoonView(puzzle: puzzle),
+                ),
               const SizedBox(height: 12),
-              WriteUpCard(text: puzzle.finalExplanation, titled: false),
+              answer,
+              if (hasWriteUp) ...[
+                const SizedBox(height: 12),
+                WriteUpCard(text: puzzle.finalExplanation, titled: false),
+              ] else ...[
+                const SizedBox(height: 10),
+                Text(
+                  resultNote,
+                  key: const ValueKey('result-note'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.88), fontSize: 15, height: 1.4),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
+
+  /// Room kept under the cartoon, in a puzzle with no write-up, for the answer and the note.
+  static const _resultNoteSpace = 190.0;
+
+  /// Shown under the answer when a solved puzzle has no write-up, so it does not look unfinished.
+  static const resultNote = 'There are many more in the archives.\nWe add three per day!\nKeep playing!';
 
   Widget _finalPage(BuildContext context, int? active) {
     final p = context.palette;
