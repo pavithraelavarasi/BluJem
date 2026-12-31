@@ -267,8 +267,12 @@ class PuzzleLibrary extends ChangeNotifier {
       }
 
       // Today's first, and an admin's upcoming ones with them: they must not wait
-      // behind the whole archive on a fresh install.
-      bool first((Puzzle, String) e) => e.$1.publishDate == _today || isUpcoming(e.$1);
+      // behind the whole archive on a fresh install. So does the newest earlier
+      // day, the one offered to play while today's is not up yet.
+      final earlier = listed.map((e) => e.$1.publishDate).where((d) => d.compareTo(_today) < 0);
+      final newestEarlier = earlier.isEmpty ? '' : earlier.reduce((a, b) => a.compareTo(b) >= 0 ? a : b);
+      bool first((Puzzle, String) e) =>
+          e.$1.publishDate == _today || isUpcoming(e.$1) || (newestEarlier.isNotEmpty && e.$1.publishDate == newestEarlier);
       final today = listed.where(first).toList();
       final rest = listed.where((e) => !first(e)).toList();
       final fetched = <Puzzle>[...await _withImages(today)];
