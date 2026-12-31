@@ -71,8 +71,12 @@ class _CropPainter extends CustomPainter {
 
 /// The cartoon, as large as fits; a tap opens it full screen to zoom.
 class CartoonView extends StatelessWidget {
-  const CartoonView({super.key, required this.puzzle});
+  const CartoonView({super.key, required this.puzzle, this.fitWidth = false});
   final Puzzle puzzle;
+
+  /// Fill the width it is given and take the height that follows, for use
+  /// inside a scrolling column; otherwise as large as fits.
+  final bool fitWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -82,19 +86,33 @@ class CartoonView extends StatelessWidget {
       builder: (context, snap) {
         final sheet = snap.data;
         if (sheet == null) {
-          return Center(
+          final message = Center(
             child: snap.hasError
                 ? Text('The cartoon could not be loaded.', style: TextStyle(color: p.inkSoft))
                 : const CircularProgressIndicator(strokeWidth: 2.5),
           );
+          return fitWidth ? SizedBox(height: 200, child: message) : message;
         }
+        final tappable = Semantics(
+          button: true,
+          label: 'Cartoon. Tap to open full screen',
+          child: GestureDetector(
+            onTap: () => showZoomable(context, SheetCrop(image: sheet.image, region: sheet.cartoon)),
+            child: CartoonFrame(
+              child: SheetCrop(image: sheet.image, region: sheet.cartoon),
+            ),
+          ),
+        );
+        if (fitWidth) return tappable;
         return Center(
           child: Semantics(
             button: true,
             label: 'Cartoon. Tap to open full screen',
             child: GestureDetector(
               onTap: () => showZoomable(context, SheetCrop(image: sheet.image, region: sheet.cartoon)),
-              child: CartoonFrame(child: SheetCrop(image: sheet.image, region: sheet.cartoon)),
+              child: CartoonFrame(
+                child: SheetCrop(image: sheet.image, region: sheet.cartoon),
+              ),
             ),
           ),
         );

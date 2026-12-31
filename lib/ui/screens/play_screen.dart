@@ -681,41 +681,47 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
                       )
                     : const SizedBox.shrink(),
               ),
-              // The cartoon, as big as the page allows: without its words until
-              // the four are solved, then the whole cartoon with its riddle.
-              Expanded(child: _picture(context)),
-              const SizedBox(height: 6),
-              // Once solved, a puzzle with a write-up gives the diamonds' row to
-              // the text, so the cartoon above keeps its size.
-              if (!_showWriteUp) ...[_wordDots(context), const SizedBox(height: 4)],
-              // One word at a time. The next slides in from the right once a
-              // word is solved; swipe either way to visit any. The final answer
-              // is a fifth page that appears only once all four words are solved.
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOut,
-                height: _showWriteUp ? 232 : (board.allWordsSolved || _wordPage >= board.words.length ? 184 : 108),
-                child: PageView.builder(
-                  controller: _wordPager,
-                  // A dragged letter floats above the finger, over the page edge.
-                  clipBehavior: Clip.none,
-                  onPageChanged: _onWordPage,
-                  itemCount: board.words.length + (board.allWordsSolved ? 1 : 0),
-                  itemBuilder: (context, i) =>
-                      i < board.words.length ? _wordPageAt(context, i, active, longest) : _finalPage(context, active),
-                ),
-              ),
-              if ((board.allWordsSolved || _wordPage >= board.words.length) && puzzle.finalClue.trim().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
-                  child: Text(
-                    puzzle.finalClue,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: clueStyle(p),
+              if (_showWriteUp)
+                // Solved, with a write-up: one scrolling window in place of the
+                // cartoon, gems and tiles: the whole cartoon across the width,
+                // the final answer in plain words, then the write-up.
+                Expanded(child: _resultWindow(context))
+              else ...[
+                // The cartoon, as big as the page allows: without its words until
+                // the four are solved, then the whole cartoon with its riddle.
+                Expanded(child: _picture(context)),
+                const SizedBox(height: 6),
+                _wordDots(context),
+                const SizedBox(height: 4),
+                // One word at a time. The next slides in from the right once a
+                // word is solved; swipe either way to visit any. The final answer
+                // is a fifth page that appears only once all four words are solved.
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOut,
+                  height: (board.allWordsSolved || _wordPage >= board.words.length ? 184 : 108),
+                  child: PageView.builder(
+                    controller: _wordPager,
+                    // A dragged letter floats above the finger, over the page edge.
+                    clipBehavior: Clip.none,
+                    onPageChanged: _onWordPage,
+                    itemCount: board.words.length + (board.allWordsSolved ? 1 : 0),
+                    itemBuilder: (context, i) =>
+                        i < board.words.length ? _wordPageAt(context, i, active, longest) : _finalPage(context, active),
                   ),
                 ),
+                if ((board.allWordsSolved || _wordPage >= board.words.length) && puzzle.finalClue.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
+                    child: Text(
+                      puzzle.finalClue,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: clueStyle(p),
+                    ),
+                  ),
+              ],
               const SizedBox(height: 8),
               _ActionBar(game: game, onResults: _showResults),
             ],
@@ -950,6 +956,35 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
   /// the final page, in the room under the answer.
   bool get _showWriteUp => game.completed && WriteUpCard.paragraphs(game.puzzle.finalExplanation).isNotEmpty;
 
+  /// Once solved, a puzzle with a write-up shows one scrolling window: the whole
+  /// cartoon across the width, the final answer in plain words under it, then
+  /// the write-up. No gems or tiles; the "See results" bar stays below.
+  Widget _resultWindow(BuildContext context) {
+    final p = context.palette;
+    final puzzle = game.puzzle;
+    return Scrollbar(
+      child: SingleChildScrollView(
+        key: const ValueKey('result-window'),
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CartoonView(puzzle: puzzle, fitWidth: true),
+            const SizedBox(height: 12),
+            Text(
+              puzzle.finalAnswer.trim().toUpperCase(),
+              key: const ValueKey('result-answer'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: p.accent, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+            ),
+            const SizedBox(height: 12),
+            WriteUpCard(text: puzzle.finalExplanation, titled: false),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _finalPage(BuildContext context, int? active) {
     final p = context.palette;
     final board = game.board;
@@ -975,10 +1010,8 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
           selected: _swapFrom,
           answerText: puzzle.finalShapeText,
           lineBreaks: puzzle.finalLineBreaks,
-          // Smaller tiles while the write-up shows beneath, so it has room for
-          // at least four lines even when the answer wraps onto two rows.
-          maxTile: _showWriteUp ? 38 : 52,
-          heightFactor: _showWriteUp ? 1.1 : 1.25,
+          maxTile: 52,
+          heightFactor: 1.25,
           semanticLabel: board.finalRow.solved
               ? 'Final answer, solved'
               : 'Final answer${active == finalRowId ? ', active' : ''}',
@@ -994,19 +1027,7 @@ class _PlayScreenState extends State<PlayScreen> with WidgetsBindingObserver {
         ),
       ),
     );
-    if (!_showWriteUp) return card;
-    return Column(
-      children: [
-        card,
-        const SizedBox(height: 8),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: WriteUpCard(text: puzzle.finalExplanation, scrollable: true),
-          ),
-        ),
-      ],
-    );
+    return card;
   }
 
   Widget _wordPageAt(BuildContext context, int i, int? active, int longest) {

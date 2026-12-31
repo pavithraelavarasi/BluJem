@@ -11,10 +11,19 @@ import '../theme.dart';
 /// Empty text draws nothing. Blank lines or single line breaks both start a
 /// new paragraph, so it reads well however it was typed.
 class WriteUpCard extends StatelessWidget {
-  const WriteUpCard({super.key, required this.text, this.title = 'About this puzzle', this.scrollable = false});
+  const WriteUpCard({
+    super.key,
+    required this.text,
+    this.title = 'About this puzzle',
+    this.scrollable = false,
+    this.titled = true,
+  });
 
   final String text;
   final String title;
+
+  /// Draw the title above the text (the scrolling form never does).
+  final bool titled;
 
   /// Fill the space it is given, with no title and the text scrolling.
   final bool scrollable;
@@ -50,7 +59,7 @@ class WriteUpCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: scrollable ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          if (!scrollable) ...[
+          if (!scrollable && titled) ...[
             Row(
               children: [
                 Icon(Icons.auto_stories_rounded, size: 20, color: p.accent),
