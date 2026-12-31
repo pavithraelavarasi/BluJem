@@ -115,7 +115,10 @@ class _ScrollBoxState extends State<_ScrollBox> {
     child: Scrollbar(
       controller: _controller,
       thumbVisibility: true,
-      child: SingleChildScrollView(controller: _controller, child: widget.child),
+      child: SingleChildScrollView(
+        controller: _controller,
+        child: Padding(padding: const EdgeInsets.only(right: 12), child: widget.child),
+      ),
     ),
   );
 }
