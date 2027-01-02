@@ -33,17 +33,18 @@ function prettyDate(iso) {
  * The message: plain text for notifications and phones that cannot draw the
  * card, and a card with the puzzle, time, result and points.
  */
-function solvePayload({ name, seconds, perfect, points, date, slot, slotLabel }) {
+function solvePayload({ name, seconds, perfect, points, date, slot, slotLabel, practice = false }) {
 	const who = String(name || '').trim() || 'A player';
 	const icon = SLOT_ICONS[slot] || '🧩';
 	const puzzle = slotLabel ? `${slotLabel} puzzle` : 'Puzzle';
-	const result = perfect ? '⭐ Perfect' : 'Solved';
+	const result = perfect ? '⭐ Perfect' : practice ? 'Solved in practice mode' : 'Solved';
 	const day = prettyDate(date);
-	const data = [{ '⏱ Time': clock(seconds) }, { 'Result': result }];
+	const time = practice ? 'Time was up' : clock(seconds);
+	const data = [{ '⏱ Time': time }, { 'Result': result }];
 	if (Number.isFinite(Number(points))) data.push({ '🏆 Points': String(Math.round(Number(points))) });
 	if (day) data.push({ '📅 Sheet': day });
 	return {
-		text: `${who} cracked it! ${puzzle}, ${clock(seconds)}${perfect ? ', perfect' : ''}`,
+		text: `${who} cracked it! ${puzzle}, ${practice ? 'solved in practice mode after the time was up' : clock(seconds)}${perfect ? ', perfect' : ''}`,
 		card: { title: `${icon} BluJem · ${puzzle}`, theme: 'modern-inline' },
 		slides: [{ type: 'text', data: `*${who}* cracked it!` }, { type: 'label', data }]
 	};

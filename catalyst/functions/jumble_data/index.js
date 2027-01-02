@@ -1069,7 +1069,11 @@ async function submitScore(app, caller, body, res) {
 		late: playerDate(now, body.tzOffset) > String(puzzle.PublishDate || '')
 	});
 	// The time as scored: a cartoon peek's 30 seconds included.
-	const seconds = score.seconds;
+	// A run finished after the time was up (practice mode) counts as the time
+	// limit, never the hours the player was away.
+	const practice = body.timedOut === true;
+	const timeLimit = Number(puzzle.TimeLimitSeconds) || 300;
+	const seconds = practice && score.seconds != null ? Math.min(score.seconds, timeLimit) : score.seconds;
 
 	// Asking for the answers is not solving: the run is closed at nothing
 	// ('revealed'), and the player's totals and puzzle counts stay as they were.
@@ -1131,6 +1135,7 @@ async function submitScore(app, caller, body, res) {
 		await cliq.notifySolve({
 			name: names.get(String(caller.id)) || values.UserName,
 			seconds,
+			practice,
 			perfect: values.Perfect,
 			points: score.totalPoints,
 			date: String(puzzle.PublishDate || ''),

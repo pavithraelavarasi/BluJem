@@ -61,3 +61,11 @@ test('a failing or erroring Cliq is swallowed', async () => {
 	assert.equal(await notifySolve({ name: 'A', seconds: 1 }, { env, fetchImpl: async () => ({ ok: false }) }), false);
 	assert.equal(await notifySolve({ name: 'A', seconds: 1 }, { env, fetchImpl: async () => { throw new Error('down'); } }), false);
 });
+
+test('a solve after the time was up says practice mode, not the hours', () => {
+	const p = solvePayload({ name: 'Asha', seconds: 18429, practice: true, points: 54, slotLabel: 'Night' });
+	assert.ok(!JSON.stringify(p).includes('307'));
+	assert.match(p.text, /practice mode/);
+	assert.deepEqual(p.slides[1].data[0], { '⏱ Time': 'Time was up' });
+	assert.deepEqual(p.slides[1].data[1], { 'Result': 'Solved in practice mode' });
+});
